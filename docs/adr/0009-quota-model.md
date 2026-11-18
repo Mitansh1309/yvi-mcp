@@ -14,8 +14,19 @@ the budget guard (FR-7.3, TQ-6) must refuse over-budget work before any call is 
 model applies.
 
 **Console evidence (Day 1):** the team project's *APIs & Services → YouTube Data API v3 → Quotas & System Limits*
-page shows: <!-- PK: replace this comment with what the page shows, e.g. "Queries per day: 10,000; Search queries
-per day: 100" --> Screenshot (no keys visible) is attached to the Day 1 PK pull request.
+page (checked 2026-11-18) shows separate per-day quotas:
+
+| Quota | Value |
+|---|---|
+| Queries per day | 10,000 |
+| Search Queries per day | 100 |
+| Video Uploads per day | 100 |
+| Video Batch Get Stats Queries per day | 10,000 |
+| Queries per minute / per minute per user | 1,800,000 / 180,000 |
+| Search Queries per minute | 100 |
+
+So `search.list` has its own bucket of 100 calls per day, as Google's documentation says, and does not draw 100 units
+from the 10,000. Screenshot: [`docs/img/day01-quota-console.png`](../img/day01-quota-console.png).
 
 ## Decision
 
