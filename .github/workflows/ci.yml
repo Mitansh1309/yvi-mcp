@@ -1,0 +1,88 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  YVI_MODE: fixture
+  PYTHONUTF8: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - run: uv run pytest --cov=yvi_mcp --cov-report=json --cov-report=term
+      # From Day 8: coverage gate (B11). Runs only once the script exists.
+      - name: Coverage gate
+        run: |
+          if [ -f scripts/check_coverage.py ]; then uv run python scripts/check_coverage.py; else echo "check_coverage.py not present yet - skipped"; fi
+
+  validators:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked
+      - name: Brain notes
+        run: if [ -f scripts/validate_brain.py ]; then uv run python scripts/validate_brain.py; else echo "SKIP validate_brain.py"; fi
+      - name: Skills
+        run: if [ -f scripts/validate_skills.py ]; then uv run python scripts/validate_skills.py; else echo "SKIP validate_skills.py"; fi
+      - name: ADRs
+        run: if [ -f scripts/validate_adrs.py ]; then uv run python scripts/validate_adrs.py; else echo "SKIP validate_adrs.py"; fi
+      - name: Corpus determinism (from Day 2)
+        run: if [ -f scripts/make_corpus.py ]; then uv run python scripts/make_corpus.py --check; else echo "SKIP make_corpus.py"; fi
+      - name: Tool reference (from Day 7)
+        run: if [ -f scripts/gen_tool_reference.py ]; then uv run python scripts/gen_tool_reference.py --check; else echo "SKIP gen_tool_reference.py"; fi
+      - name: Traceability (from Day 9)
+        run: if [ -f scripts/gen_traceability.py ]; then uv run python scripts/gen_traceability.py --check; else echo "SKIP gen_traceability.py"; fi
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  audit:
+    runs-on: ubuntu-latest
+    # Warns on PRs and main; required (blocking) on release tags (NFR-SEC-7).
+    continue-on-error: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv export --locked --no-hashes --no-emit-project --format requirements-txt > requirements-audit.txt
+      - run: uvx pip-audit -r requirements-audit.txt --no-deps --disable-pip

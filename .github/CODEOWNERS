@@ -1,0 +1,55 @@
+# Ownership from the build plan (A1). Codes: MS = Mitansh Shringi, PK = Parth Kapoor,
+# SS = Shaurya Singh, SH = Shrivathsan.
+# Replace each @-placeholder with the member's GitHub username once all four are collaborators.
+# Later lines take precedence over earlier ones.
+
+# MS: repo, CI, server, CLI, core modules, gate and generator scripts, e2e tests
+*                                   @Mitansh1309
+/.github/                           @Mitansh1309
+/src/yvi_mcp/server/                @Mitansh1309
+/src/yvi_mcp/cli.py                 @Mitansh1309
+/src/yvi_mcp/errors.py              @Mitansh1309
+/src/yvi_mcp/config.py              @Mitansh1309
+/src/yvi_mcp/runtime.py             @Mitansh1309
+/src/yvi_mcp/logging_setup.py       @Mitansh1309
+/src/yvi_mcp/services/quota_status.py @Mitansh1309
+/scripts/day_gate.py                @Mitansh1309
+/scripts/gen_*                      @Mitansh1309
+/tests/e2e/                         @Mitansh1309
+
+# PK: providers, live/quota/caching transports, auth, quota, cache, me service
+/src/yvi_mcp/models.py              @PK_GITHUB_USERNAME
+/src/yvi_mcp/providers/             @PK_GITHUB_USERNAME
+/src/yvi_mcp/transports/live.py     @PK_GITHUB_USERNAME
+/src/yvi_mcp/transports/quota.py    @PK_GITHUB_USERNAME
+/src/yvi_mcp/transports/caching.py  @PK_GITHUB_USERNAME
+/src/yvi_mcp/auth/                  @PK_GITHUB_USERNAME
+/src/yvi_mcp/quota/                 @PK_GITHUB_USERNAME
+/src/yvi_mcp/cache/                 @PK_GITHUB_USERNAME
+/src/yvi_mcp/services/me.py         @PK_GITHUB_USERNAME
+/tests/live/                        @PK_GITHUB_USERNAME
+/tests/security/                    @PK_GITHUB_USERNAME
+
+# SS: text, similarity, recommendations, engagement, fixture transport, corpus
+/src/yvi_mcp/parsing/urls.py        @SS_GITHUB_USERNAME
+/src/yvi_mcp/parsing/durations.py   @SS_GITHUB_USERNAME
+/src/yvi_mcp/services/text.py       @SS_GITHUB_USERNAME
+/src/yvi_mcp/services/similarity.py @SS_GITHUB_USERNAME
+/src/yvi_mcp/services/similar_*.py  @SS_GITHUB_USERNAME
+/src/yvi_mcp/services/recommendations.py @SS_GITHUB_USERNAME
+/src/yvi_mcp/services/engagement.py @SS_GITHUB_USERNAME
+/src/yvi_mcp/transports/fixture.py  @SS_GITHUB_USERNAME
+/scripts/make_corpus.py             @SS_GITHUB_USERNAME
+/src/yvi_mcp/data/corpus.json       @SS_GITHUB_USERNAME
+/tests/perf/                        @SS_GITHUB_USERNAME
+
+# SH: constraints, chapters, languages, lookup, playlist services, skills, brain
+/src/yvi_mcp/parsing/constraints.py @SH_GITHUB_USERNAME
+/src/yvi_mcp/parsing/chapters.py    @SH_GITHUB_USERNAME
+/src/yvi_mcp/parsing/languages.py   @SH_GITHUB_USERNAME
+/src/yvi_mcp/services/lookup.py     @SH_GITHUB_USERNAME
+/src/yvi_mcp/services/playlist_*.py @SH_GITHUB_USERNAME
+/src/yvi_mcp/services/plan_store.py @SH_GITHUB_USERNAME
+/skills/                            @SH_GITHUB_USERNAME
+/brain/                             @SH_GITHUB_USERNAME
+/scripts/validate_*.py              @SH_GITHUB_USERNAME
