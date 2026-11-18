@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+.mypy_cache/
+
+# Environments
+.venv/
+.env
+
+# Secrets and local state (never commit)
+client_secret*.json
+*.sqlite3
+*.sqlite3-*
+token.*
+
+# Coverage
+.coverage
+.coverage.*
+coverage.*
+htmlcov/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

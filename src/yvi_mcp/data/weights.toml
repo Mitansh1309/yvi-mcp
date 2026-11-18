@@ -1,0 +1,33 @@
+# Default scoring weights (docs/contracts.md B9). Calibrated on Day 8 (TBD-4, ADR-0004).
+
+[video]
+# FR-1: S = 0.55*text_cos + 0.15*category_match + 0.15*topic_jaccard + 0.10*duration_sim + 0.05*language_match
+text_cos = 0.55
+category_match = 0.15
+topic_jaccard = 0.15
+duration_sim = 0.10
+language_match = 0.05
+
+[channel]
+# FR-2: 0.45*text_cos + 0.20*topic_jaccard + 0.25*category_distribution_cos + 0.10*duration_profile_sim
+text_cos = 0.45
+topic_jaccard = 0.20
+category_distribution_cos = 0.25
+duration_profile_sim = 0.10
+
+[recommend]
+# FR-3: score = 0.8*cos(profile, candidate) + 0.2*category_affinity
+profile_cos = 0.8
+category_affinity = 0.2
+# source weights
+likes = 1.0
+playlist_items = 0.7
+subscriptions = 0.4
+# recency decay: 0.5^(age_days/180) for playlist items and subscriptions, 0.5^(position/100) for likes
+half_life_days = 180
+likes_position_half = 100
+
+[planner]
+# FR-5: r = 0.7*cos(query_vec, video_doc) + 0.3*(1 - rank/len(results))
+relevance_cos = 0.7
+search_rank = 0.3
