@@ -1,0 +1,18 @@
+model = "buckets"            # "buckets" (Google docs, Nov 2026) or "units" (project brief)
+reserve_percent = 10
+timezone = "America/Los_Angeles"
+
+[limits]
+units = 10000
+search = 100                 # used only when model = "buckets"
+
+[costs]                      # units per call; in "buckets" model search.list charges 1 to bucket "search"
+"videos.list" = 1
+"channels.list" = 1
+"playlistItems.list" = 1
+"playlists.list" = 1
+"subscriptions.list" = 1
+"videoCategories.list" = 1
+"search.list" = 100          # used only when model = "units"
+"playlists.insert" = 50
+"playlistItems.insert" = 50

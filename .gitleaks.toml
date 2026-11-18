@@ -1,0 +1,8 @@
+title = "yvi-mcp gitleaks config (NFR-SEC-2)"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fake secrets used in tests start with TEST- (docs/contracts.md B11)"
+regexes = ['''TEST-[A-Za-z0-9-]+''']
