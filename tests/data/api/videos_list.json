@@ -1,0 +1,43 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "TEST-etag-videos",
+  "items": [
+    {
+      "kind": "youtube#video",
+      "etag": "TEST-etag-1",
+      "id": "LA000000001",
+      "snippet": {
+        "publishedAt": "2024-05-01T12:00:00Z",
+        "channelId": "UCLA00000000000000000001",
+        "title": "Eigenvalues and eigenvectors, visually",
+        "description": "0:00 Intro\n1:30 Definition\n4:10 Examples",
+        "channelTitle": "LA Channel 1",
+        "tags": ["linear algebra", "eigenvalues", "matrix"],
+        "categoryId": "27",
+        "liveBroadcastContent": "none",
+        "defaultLanguage": "en",
+        "defaultAudioLanguage": "en-US"
+      },
+      "contentDetails": {"duration": "PT12M3S", "dimension": "2d", "definition": "hd", "caption": "false"},
+      "statistics": {"viewCount": "12345", "likeCount": "678", "commentCount": "9"},
+      "topicDetails": {"topicCategories": ["https://en.wikipedia.org/wiki/Mathematics"]},
+      "status": {"privacyStatus": "public", "embeddable": true, "uploadStatus": "processed"}
+    },
+    {
+      "kind": "youtube#video",
+      "etag": "TEST-etag-2",
+      "id": "LIVENOW0001",
+      "snippet": {
+        "publishedAt": "2026-11-01T08:00:00Z",
+        "channelId": "UCXX00000000000000000001",
+        "title": "Live now",
+        "channelTitle": "XX Channel 1",
+        "liveBroadcastContent": "live"
+      },
+      "contentDetails": {"duration": "PT0S"},
+      "statistics": {"viewCount": "5"},
+      "status": {"privacyStatus": "public", "embeddable": false}
+    }
+  ],
+  "pageInfo": {"totalResults": 2, "resultsPerPage": 2}
+}

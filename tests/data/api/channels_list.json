@@ -1,0 +1,36 @@
+{
+  "kind": "youtube#channelListResponse",
+  "etag": "TEST-etag-channels",
+  "items": [
+    {
+      "kind": "youtube#channel",
+      "id": "UCLA00000000000000000001",
+      "snippet": {
+        "title": "LA Channel 1",
+        "description": "Linear algebra for beginners.",
+        "customUrl": "@la_channel1",
+        "publishedAt": "2019-03-02T10:00:00Z",
+        "country": "IN",
+        "defaultLanguage": "en"
+      },
+      "contentDetails": {"relatedPlaylists": {"likes": "", "uploads": "UULA00000000000000000001"}},
+      "statistics": {
+        "viewCount": "100000",
+        "subscriberCount": "4200",
+        "hiddenSubscriberCount": false,
+        "videoCount": "30"
+      },
+      "topicDetails": {"topicCategories": ["https://en.wikipedia.org/wiki/Mathematics"]},
+      "brandingSettings": {"channel": {"title": "LA Channel 1", "keywords": "\"linear algebra\" matrices maths"}}
+    },
+    {
+      "kind": "youtube#channel",
+      "id": "UCXX00000000000000000002",
+      "snippet": {"title": "Hidden subs", "publishedAt": "2020-01-01T00:00:00Z"},
+      "contentDetails": {"relatedPlaylists": {"uploads": "UUXX00000000000000000002"}},
+      "statistics": {"hiddenSubscriberCount": true, "videoCount": "3"},
+      "brandingSettings": {"channel": {"keywords": "\"unbalanced quote maths"}}
+    }
+  ],
+  "pageInfo": {"totalResults": 2, "resultsPerPage": 5}
+}

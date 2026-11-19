@@ -1,0 +1,23 @@
+{
+  "kind": "youtube#searchListResponse",
+  "etag": "TEST-etag-search",
+  "regionCode": "IN",
+  "pageInfo": {"totalResults": 3, "resultsPerPage": 3},
+  "items": [
+    {
+      "kind": "youtube#searchResult",
+      "id": {"kind": "youtube#video", "videoId": "LA000000002"},
+      "snippet": {"channelId": "UCLA00000000000000000001", "title": "Matrix multiplication", "channelTitle": "LA Channel 1"}
+    },
+    {
+      "kind": "youtube#searchResult",
+      "id": {"kind": "youtube#channel"},
+      "snippet": {"channelId": "UCLA00000000000000000009", "title": "Result without an id is skipped"}
+    },
+    {
+      "kind": "youtube#searchResult",
+      "id": {"kind": "youtube#video", "videoId": "LA000000003"},
+      "snippet": {"channelId": "UCLA00000000000000000002", "title": "Determinants"}
+    }
+  ]
+}
