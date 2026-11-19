@@ -4,3 +4,8 @@ One row per brain skill run. Newest at the bottom.
 
 | date | skill | author | notes | summary |
 |------|-------|--------|-------|---------|
+| 2026-11-19 | brain-ingest | SH | [[project-statement-summary]] | Scope, features and ownership from the SRS and build plan |
+| 2026-11-19 | brain-ingest | SH | [[sdlc-and-second-brain]] | How SDLC stages, ADRs and the vault connect |
+| 2026-11-19 | brain-ingest | SH | [[agent-skills-format]] | SKILL.md format and the rules our validator enforces |
+| 2026-11-19 | brain-ingest | SH | [[para-method]] | PARA folders and how the vault uses them |
+| 2026-11-19 | manual | SH | [[yvi-mcp]] | Project map of content linking all Day 1 notes |
