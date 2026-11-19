@@ -1,0 +1,69 @@
+{
+  "playlists.list": {
+    "kind": "youtube#playlistListResponse",
+    "items": [
+      {
+        "kind": "youtube#playlist",
+        "id": "PLTEST000001",
+        "snippet": {"title": "Maths for later", "description": "Saved maths videos"},
+        "contentDetails": {"itemCount": 12},
+        "status": {"privacyStatus": "private"}
+      }
+    ],
+    "pageInfo": {"totalResults": 1, "resultsPerPage": 50}
+  },
+  "subscriptions.list": {
+    "kind": "youtube#subscriptionListResponse",
+    "items": [
+      {
+        "kind": "youtube#subscription",
+        "snippet": {
+          "publishedAt": "2025-08-14T09:30:00Z",
+          "title": "LA Channel 1",
+          "description": "Linear algebra for beginners.",
+          "resourceId": {"kind": "youtube#channel", "channelId": "UCLA00000000000000000001"}
+        }
+      }
+    ],
+    "pageInfo": {"totalResults": 1, "resultsPerPage": 50}
+  },
+  "playlistItems.list": {
+    "kind": "youtube#playlistItemListResponse",
+    "items": [
+      {
+        "kind": "youtube#playlistItem",
+        "snippet": {
+          "publishedAt": "2025-10-01T18:00:00Z",
+          "playlistId": "PLTEST000001",
+          "position": 0,
+          "title": "Eigenvalues and eigenvectors, visually",
+          "description": "Saved",
+          "resourceId": {"kind": "youtube#video", "videoId": "LA000000001"}
+        },
+        "contentDetails": {"videoId": "LA000000001"}
+      }
+    ]
+  },
+  "videoCategories.list": {
+    "kind": "youtube#videoCategoryListResponse",
+    "items": [
+      {"kind": "youtube#videoCategory", "id": "27", "snippet": {"title": "Education", "assignable": true}},
+      {"kind": "youtube#videoCategory", "id": "28", "snippet": {"title": "Science & Technology", "assignable": true}}
+    ]
+  },
+  "playlists.insert": {
+    "kind": "youtube#playlist",
+    "id": "PLTEST000099",
+    "snippet": {"title": "Linear algebra - 1h00m (YVI)", "description": "Created by YVI-MCP"},
+    "status": {"privacyStatus": "private"}
+  },
+  "playlistItems.insert": {
+    "kind": "youtube#playlistItem",
+    "snippet": {
+      "playlistId": "PLTEST000099",
+      "position": 0,
+      "title": "Eigenvalues and eigenvectors, visually",
+      "resourceId": {"kind": "youtube#video", "videoId": "LA000000001"}
+    }
+  }
+}
