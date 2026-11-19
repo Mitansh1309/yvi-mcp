@@ -30,5 +30,16 @@ def version() -> None:
     typer.echo(__version__)
 
 
+@app.command()
+def serve() -> None:
+    """Start the MCP server on stdio (used by Claude Desktop, MCP Inspector, Claude Code)."""
+    # Imported here so `yvi-mcp version` and the auth/cache/quota commands stay fast.
+    from yvi_mcp.config import Settings
+    from yvi_mcp.server.app import create_app
+
+    # IR-19: stdout carries only MCP messages; FastMCP's own logging goes to stderr.
+    create_app(Settings()).run(transport="stdio")
+
+
 if __name__ == "__main__":  # pragma: no cover
     app()
