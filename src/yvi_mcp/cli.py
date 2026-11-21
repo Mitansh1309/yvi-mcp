@@ -35,10 +35,13 @@ def serve() -> None:
     """Start the MCP server on stdio (used by Claude Desktop, MCP Inspector, Claude Code)."""
     # Imported here so `yvi-mcp version` and the auth/cache/quota commands stay fast.
     from yvi_mcp.config import Settings
+    from yvi_mcp.logging_setup import configure_logging
     from yvi_mcp.server.app import create_app
 
-    # IR-19: stdout carries only MCP messages; FastMCP's own logging goes to stderr.
-    create_app(Settings()).run(transport="stdio")
+    # IR-19: stdout carries only MCP messages; our JSON logs and FastMCP's go to stderr.
+    settings = Settings()
+    configure_logging(settings)
+    create_app(settings).run(transport="stdio")
 
 
 if __name__ == "__main__":  # pragma: no cover
