@@ -87,3 +87,69 @@ def resolve(ctx: AppContext, ref: str, expect: Literal["video", "channel"] | Non
         )
     channel, via = _find_channel(ctx, parsed)
     return ResolveResult(kind="channel", id=channel.id, url=channel.url, via=via)
+
+
+def to_video_view(ctx: AppContext, video: Video, description_chars: int = 1000) -> VideoView:
+    """A ``VideoView`` with url, h:mm:ss duration, category, chapters and a short description (FR-8.4)."""
+    return VideoView.from_video(
+        video,
+        description_chars=description_chars,
+        category_name=ctx.category_name(video.category_id),
+        chapters=parse_chapters(video.description),
+    )
+
+
+def _status_warning(video: Video) -> str | None:
+    """A warning for videos that cannot be watched normally: not public, live or upcoming (FR-8.5)."""
+    if video.live_broadcast_content != "none":
+        return f"{video.id} is {video.live_broadcast_content}, so it has no fixed duration yet."
+    if video.privacy_status != "public":
+        return f"{video.id} is {video.privacy_status}, not public."
+    return None
+
+
+def get_video_details(ctx: AppContext, refs: list[str], description_chars: int = 1000) -> VideoDetailsResult:
+    """Details for up to 50 videos in one batched call, with one ``ItemError`` per bad ref (FR-8.4, FR-8.5).
+
+    Invalid refs never reach the API. Missing ids become ``NOT_FOUND``. Non-public and live or upcoming videos
+    are still returned, each with a warning.
+    """
+    errors: list[ItemError] = []
+    ids_by_ref: dict[str, str] = {}
+    for ref in refs:
+        try:
+            ids_by_ref[ref] = parse_video_ref(ref).value
+        except YviError as err:
+            errors.append(ItemError(ref=ref, code=err.code.value, message=err.message))
+
+    wanted = list(dict.fromkeys(ids_by_ref.values()))
+    found = {video.id: video for video in ctx.provider.videos(wanted)} if wanted else {}
+
+    videos: list[VideoView] = []
+    warnings: list[str] = []
+    seen: set[str] = set()
+    for ref, video_id in ids_by_ref.items():
+        video = found.get(video_id)
+        if video is None:
+            errors.append(ItemError(ref=ref, code=ErrorCode.NOT_FOUND.value, message=VIDEO_NOT_FOUND))
+            continue
+        if video_id in seen:
+            continue
+        seen.add(video_id)
+        videos.append(to_video_view(ctx, video, description_chars))
+        if warning := _status_warning(video):
+            warnings.append(warning)
+    return VideoDetailsResult(videos=videos, errors=errors, warnings=warnings)
+
+
+def get_channel_details(ctx: AppContext, ref: str, recent_uploads: int = 10) -> ChannelDetailsResult:
+    """A channel and its most recent uploads, via the uploads playlist and one ``videos`` call (FR-8)."""
+    channel, _ = _find_channel(ctx, parse_channel_ref(ref))
+    uploads: list[VideoView] = []
+    if recent_uploads > 0 and channel.uploads_playlist_id:
+        items = ctx.provider.playlist_items(channel.uploads_playlist_id, recent_uploads)
+        ids = list(dict.fromkeys(item.video_id for item in items))[:recent_uploads]
+        if ids:
+            by_id = {video.id: video for video in ctx.provider.videos(ids)}
+            uploads = [to_video_view(ctx, by_id[i]) for i in ids if i in by_id]
+    return ChannelDetailsResult(channel=ChannelView.from_channel(channel), recent_uploads=uploads)
