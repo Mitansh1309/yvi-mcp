@@ -153,3 +153,106 @@ def get_channel_details(ctx: AppContext, ref: str, recent_uploads: int = 10) -> 
             by_id = {video.id: video for video in ctx.provider.videos(ids)}
             uploads = [to_video_view(ctx, by_id[i]) for i in ids if i in by_id]
     return ChannelDetailsResult(channel=ChannelView.from_channel(channel), recent_uploads=uploads)
+
+
+def _as_datetime(value: datetime | date | str | None) -> datetime | None:
+    if value is None or isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            value = date.fromisoformat(value)
+        except ValueError as exc:
+            raise YviError(
+                ErrorCode.INVALID_INPUT,
+                f"published_after must be an ISO date such as 2025-01-31, got {value!r}",
+                hint="Give the date as YYYY-MM-DD",
+            ) from exc
+    return datetime.combine(value, time.min, tzinfo=UTC)
+
+
+def _check_search_inputs(
+    query: str, max_results: int, max_minutes: float | None, min_minutes: float | None
+) -> None:
+    if not query or not query.strip():
+        raise YviError(ErrorCode.INVALID_INPUT, "query is empty", hint="Say what to search for")
+    if not 1 <= max_results <= 50:
+        raise YviError(
+            ErrorCode.INVALID_INPUT, "max_results must be between 1 and 50", hint="Ask for 1 to 50 results"
+        )
+    if max_minutes is not None and min_minutes is not None and min_minutes > max_minutes:
+        raise YviError(
+            ErrorCode.INVALID_INPUT,
+            "min_duration_minutes is larger than max_duration_minutes",
+            hint="Make the minimum duration smaller than the maximum",
+        )
+
+
+def _passes(video: Video, max_s: float | None, min_s: float | None, language: str | None) -> bool:
+    if max_s is not None or min_s is not None:
+        if video.duration_s is None:
+            return False
+        if max_s is not None and video.duration_s > max_s:
+            return False
+        if min_s is not None and video.duration_s < min_s:
+            return False
+    return language is None or video.language == language
+
+
+def search_videos(
+    ctx: AppContext,
+    query: str,
+    max_results: int = 10,
+    max_duration_minutes: float | None = None,
+    min_duration_minutes: float | None = None,
+    language: str | None = None,
+    published_after: datetime | date | str | None = None,
+) -> SearchResult:
+    """One search, enriched with ``videos()`` and filtered by duration and language (FR-8, FR-5.4).
+
+    With any filter set, the search asks for 50 results so enough survive filtering. Language is the video's
+    own language (``Video.language``); videos with an unknown duration or language are dropped when that
+    filter is on.
+    """
+    _check_search_inputs(query, max_results, max_duration_minutes, min_duration_minutes)
+    language_code = None
+    if language is not None:
+        language_code = normalize_language(language)
+        if language_code is None:
+            raise YviError(
+                ErrorCode.INVALID_INPUT,
+                f"language: unknown language {language!r}",
+                hint="Give a language name such as Hindi or a two-letter code such as hi",
+            )
+    filtered = any(v is not None for v in (max_duration_minutes, min_duration_minutes, language_code))
+    hits = ctx.provider.search(
+        query.strip(),
+        kind="video",
+        max_results=FILTERED_SEARCH_RESULTS if filtered else max_results,
+        published_after=_as_datetime(published_after),
+        relevance_language=language_code,
+    )
+    ids = list(dict.fromkeys(hit.id for hit in hits))
+    by_id = {video.id: video for video in ctx.provider.videos(ids)} if ids else {}
+
+    max_s = None if max_duration_minutes is None else max_duration_minutes * 60
+    min_s = None if min_duration_minutes is None else min_duration_minutes * 60
+    items: list[RankedVideo] = []
+    removed = 0
+    for search_rank, video_id in enumerate(ids, start=1):
+        video = by_id.get(video_id)
+        if video is None:
+            continue
+        if not _passes(video, max_s, min_s, language_code):
+            removed += 1
+            continue
+        if len(items) < max_results:
+            items.append(
+                RankedVideo(
+                    rank=len(items) + 1,
+                    video=to_video_view(ctx, video),
+                    score=None,
+                    reasons=[f"search rank {search_rank}"],
+                )
+            )
+    warnings = [f"{removed} search results did not match the filters."] if removed else []
+    return SearchResult(items=items, warnings=warnings)
