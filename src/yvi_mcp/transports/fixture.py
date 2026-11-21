@@ -4,10 +4,12 @@
 
 import hashlib
 import json
+import os
 import re
 from collections import Counter, OrderedDict
 from collections.abc import Iterable, Iterator
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime
 from importlib.resources import files
 from itertools import count
@@ -44,10 +46,86 @@ _SEARCH_SNIPPET_FIELDS = (
     "channelTitle",
     "liveBroadcastContent",
 )
+_FAULT_SPEC = re.compile(r"([A-Za-z][A-Za-z0-9_]*)(?::([0-9]+))?(?:@([A-Za-z][A-Za-z0-9_]*)=(.+))?")
+_FAULT_REASON = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
+_FAULT_STATUS = {
+    "invalidParameter": 400,
+    "badRequest": 400,
+    "authError": 401,
+    "invalid_grant": 401,
+    "videoNotFound": 404,
+    "playlistNotFound": 404,
+    "channelNotFound": 404,
+    "subscriptionNotFound": 404,
+    "backendError": 500,
+}
 
 
 def _api_error(reason: str, status: int) -> YviError:
     return map_api_error(status, {"error": {"code": status, "errors": [{"reason": reason}]}})
+
+
+def _field_matches(body: JsonObject, field: str, value: str) -> bool:
+    if field in body and str(body[field]) == value:
+        return True
+    return any(_field_matches(child, field, value) for child in body.values() if isinstance(child, dict))
+
+
+@dataclass
+class _FaultRule:
+    reason: str
+    remaining: int | None
+    fields: dict[str, str]
+
+    @classmethod
+    def from_spec(cls, spec: object) -> "_FaultRule":
+        if isinstance(spec, str):
+            match = _FAULT_SPEC.fullmatch(spec.strip())
+            if match is None:
+                raise ValueError("Expected reason[:times][@field=value] in a fixture fault rule")
+            reason, times, field, value = match.groups()
+            return cls(reason, int(times) if times is not None else None, {field: value} if field else {})
+
+        if not isinstance(spec, dict):
+            raise ValueError("Expected a string or mapping for the fixture fault rule")
+        reason, times = spec.get("reason"), spec.get("times")
+        match_fields = spec.get("match", {})
+        if not isinstance(reason, str) or not _FAULT_REASON.fullmatch(reason):
+            raise ValueError("Expected an API reason for the fixture fault rule")
+        if times is not None and (type(times) is not int or times < 0):
+            raise ValueError("Fixture fault times must be a non-negative integer")
+        if not isinstance(match_fields, dict):
+            raise ValueError("Fixture fault match must map fields to values")
+
+        fields = {str(field): str(value) for field, value in match_fields.items()}
+        if "field" in spec or "value" in spec:
+            field = spec.get("field")
+            if not isinstance(field, str) or not field or "value" not in spec:
+                raise ValueError("Fixture fault field and value must be supplied together")
+            fields[field] = str(spec["value"])
+        return cls(reason, times, fields)
+
+    def applies_to(self, call: ApiCall) -> bool:
+        return self.remaining != 0 and all(
+            call.params.get(field) == value or _field_matches(call.body or {}, field, value)
+            for field, value in self.fields.items()
+        )
+
+
+def _fault_rules(fail: dict | None) -> dict[str, list[_FaultRule]]:
+    if fail is None:
+        fail = {}
+        for entry in os.environ.get("YVI_FAIL", "").split(","):
+            if not entry.strip():
+                continue
+            method, _, spec = entry.strip().partition("=")
+            if not method.strip() or not spec:
+                raise ValueError("Expected method=reason in YVI_FAIL")
+            fail.setdefault(method.strip(), []).append(spec)
+    return {
+        method: [_FaultRule.from_spec(value) for value in (spec if isinstance(spec, list) else [spec])]
+        for method, spec in fail.items()
+    }
 
 
 def _etag(resource: JsonObject) -> str:
@@ -134,6 +212,7 @@ class FixtureTransport:
         self._item_numbers = count(1)
         self._item_ids = {item["id"] for items in self._playlist_items.values() for item in items}
         self._page_offsets: OrderedDict[PageKey, dict[str, int]] = OrderedDict()
+        self._faults = _fault_rules(fail)
         self._lock = Lock()
 
     def send(self, call: ApiCall) -> dict:
@@ -148,6 +227,7 @@ class FixtureTransport:
             "search.list": self._search,
         }
         with self._lock:
+            self._maybe_fail(call)
             if call.api_method in list_methods:
                 result = self._page(call, list_methods[call.api_method](call.params))
             elif call.api_method == "playlists.insert":
@@ -157,6 +237,13 @@ class FixtureTransport:
             else:
                 raise _api_error("invalidParameter", 400)
             return deepcopy(result)
+
+    def _maybe_fail(self, call: ApiCall) -> None:
+        for rule in self._faults.get(call.api_method, ()):
+            if rule.applies_to(call):
+                if rule.remaining is not None:
+                    rule.remaining -= 1
+                raise _api_error(rule.reason, _FAULT_STATUS.get(rule.reason, 403))
 
     def _page(self, call: ApiCall, resources: list[JsonObject]) -> JsonObject:
         params = call.params
