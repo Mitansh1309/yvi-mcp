@@ -218,3 +218,87 @@ def score_relevance(
         rank_score = 1 - cand.search_rank / cand.result_count if cand.result_count else 0.0
         cand.relevance = w_cos * cosine(query_vec, index.vector(doc)) + w_rank * rank_score
     return pool
+
+
+# --------------------------------------------------------------------------- selection (B9 step 5)
+
+
+def _knapsack(units: np.ndarray, values: np.ndarray, capacity: int) -> tuple[np.ndarray, np.ndarray]:
+    """Best total value for every exact unit total 0..capacity, plus the per-item "taken" table."""
+    best = np.full(capacity + 1, -np.inf)
+    best[0] = 0.0
+    taken = np.zeros((len(units), capacity + 1), dtype=bool)
+    for i, (w, v) in enumerate(zip(units, values, strict=True)):
+        if w > capacity:
+            continue
+        candidate = best[: capacity + 1 - w] + v
+        better = candidate > best[w:]
+        updated = best.copy()
+        updated[w:][better] = candidate[better]
+        taken[i, w:] = better
+        best = updated
+    return best, taken
+
+
+def _reconstruct(taken: np.ndarray, units: np.ndarray, total: int) -> list[int]:
+    chosen = []
+    for i in range(len(units) - 1, -1, -1):
+        if total >= 0 and taken[i, total]:
+            chosen.append(i)
+            total -= int(units[i])
+    return chosen
+
+
+def _best_subset(durations: np.ndarray, values: np.ndarray, lower_s: int, upper_s: int) -> list[int]:
+    units = np.ceil(durations / UNIT_S).astype(int)
+    capacity = upper_s // UNIT_S
+    best, taken = _knapsack(units, values, capacity)
+    reachable = [w for w in range(capacity + 1) if best[w] > -np.inf and w * UNIT_S >= lower_s]
+    for total in sorted(reachable, key=lambda w: (-best[w], -w)):
+        chosen = _reconstruct(taken, units, total)
+        exact = int(durations[chosen].sum())
+        if lower_s <= exact <= upper_s:  # re-check exact seconds after rounding up to units
+            return chosen
+    return []
+
+
+def select(
+    durations_s: list[int],
+    relevance: list[float],
+    ids: list[str],
+    lower_s: int,
+    upper_s: int,
+    max_items: int,
+) -> list[int]:
+    """0/1 knapsack over 10-second units maximising Σ relevance with the total in ``[lower_s, upper_s]``.
+
+    Returns the chosen indices (ascending) into the input lists, or ``[]`` if no set fits. Durations are
+    rounded up to whole units and the exact total is re-checked. If more than ``max_items`` are chosen, the
+    lowest-relevance item is dropped and the search re-runs. Ties are broken by video id, so input order does
+    not matter.
+    """
+    if not len(durations_s) == len(relevance) == len(ids):
+        raise ValueError("durations_s, relevance and ids must have the same length")
+    if upper_s > MAX_UPPER_S:
+        raise ValueError(f"upper_s must be at most {MAX_UPPER_S} seconds (600 minutes)")
+    if max_items < 1 or upper_s < lower_s or upper_s <= 0:
+        return []
+
+    order = sorted(range(len(ids)), key=lambda i: ids[i])  # tie-break by video id
+    active = list(order)
+    while active:
+        durations = np.array([durations_s[i] for i in active], dtype=float)
+        values = np.array([relevance[i] for i in active], dtype=float)
+        chosen = [active[k] for k in _best_subset(durations, values, lower_s, upper_s)]
+        if len(chosen) <= max_items:
+            return sorted(chosen)
+        weakest = min(chosen, key=lambda i: (relevance[i], ids[i]))
+        active.remove(weakest)
+    return []
+
+
+def total_window(c: InterpretedConstraints) -> tuple[int, int]:
+    """``[T·(1−tol), T]`` in seconds for the constraints' total duration and tolerance."""
+    upper = int(round(c.total_duration_minutes * 60))
+    lower = int(math.ceil(upper * (1 - c.tolerance_percent / 100)))
+    return lower, upper
