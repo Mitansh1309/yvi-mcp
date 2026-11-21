@@ -21,9 +21,7 @@ def test_version_command_prints_version():
 
 
 @pytest.mark.req("IR-5")
-@pytest.mark.parametrize(
-    "args", [["auth", "status"], ["auth", "login"], ["cache", "clear"], ["quota", "status"]]
-)
+@pytest.mark.parametrize("args", [["cache", "clear"], ["quota", "status"]])  # auth: real since Day 4
 def test_sub_commands_are_stubs_until_implemented(args):
     result = CliRunner().invoke(app, args)
     assert result.exit_code == 2
