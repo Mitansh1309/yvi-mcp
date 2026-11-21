@@ -85,6 +85,19 @@ def test_unknown_language_excluded_and_counted_unless_allowed(fixture_ctx):
     assert set(unknown) <= {cand.video.id for cand in allowed.candidates}
 
 
+@pytest.mark.req("FR-5.4")
+def test_unknown_language_excluded_when_no_language_is_requested(fixture_ctx):
+    video = fixture_ctx.provider.videos(["LA000000001"])[0].model_copy(
+        update={"default_language": None, "default_audio_language": None}
+    )
+    c = constraints("x", language=None)
+    assert exclusion(video, c) == "unknown_language"
+    kept = apply_filters(CandidatePool([_cand(video)]), c)
+    assert kept.candidates == []
+    assert kept.excluded_counts["unknown_language"] == 1
+    assert exclusion(video, constraints("x", language=None, allow_unknown_language=True)) is None
+
+
 @pytest.mark.req("FR-5.3")
 def test_relevance_favours_on_topic_videos_and_seed_is_skipped(fixture_ctx):
     c = constraints("linear algebra")

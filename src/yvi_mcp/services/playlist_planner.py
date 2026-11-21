@@ -91,11 +91,11 @@ def exclusion(video: Video, c: InterpretedConstraints) -> Exclusion | None:
         return "too_long"
     if c.min_video_minutes is not None and video.duration_s < c.min_video_minutes * 60:
         return "too_short"
-    if c.language is not None:
-        if video.language is None:
-            return None if c.allow_unknown_language else "unknown_language"
-        if video.language != c.language:
-            return "wrong_language"
+    if video.language is None:
+        if not c.allow_unknown_language:
+            return "unknown_language"
+    elif c.language is not None and video.language != c.language:
+        return "wrong_language"
     return None
 
 
@@ -223,39 +223,53 @@ def score_relevance(
 # --------------------------------------------------------------------------- selection (B9 step 5)
 
 
-def _knapsack(units: np.ndarray, values: np.ndarray, capacity: int) -> tuple[np.ndarray, np.ndarray]:
-    """Best total value for every exact unit total 0..capacity, plus the per-item "taken" table."""
-    best = np.full(capacity + 1, -np.inf)
-    best[0] = 0.0
-    taken = np.zeros((len(units), capacity + 1), dtype=bool)
+def _knapsack(
+    units: np.ndarray, values: np.ndarray, max_items: int, capacity: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Best value for every (item count, exact unit total), plus the per-item "taken" table."""
+    best = np.full((max_items + 1, capacity + 1), -np.inf)
+    best[0, 0] = 0.0
+    taken = np.zeros((len(units), max_items + 1, capacity + 1), dtype=bool)
+    buffer = np.empty((max_items, capacity + 1))
+    reach = 0  # largest unit total reachable so far
     for i, (w, v) in enumerate(zip(units, values, strict=True)):
         if w > capacity:
             continue
-        candidate = best[: capacity + 1 - w] + v
-        better = candidate > best[w:]
-        updated = best.copy()
-        updated[w:][better] = candidate[better]
-        taken[i, w:] = better
-        best = updated
+        rows = min(i + 1, max_items)  # at most i + 1 items can be in a set after item i
+        cols = min(reach, capacity - w) + 1
+        reach = min(reach + w, capacity)
+        # Add item i to a set with one item fewer; all in place, no new arrays.
+        candidate = np.add(best[:rows, :cols], v, out=buffer[:rows, :cols])
+        better = taken[i, 1 : rows + 1, w : w + cols]
+        np.greater(candidate, best[1 : rows + 1, w : w + cols], out=better)
+        np.copyto(best[1 : rows + 1, w : w + cols], candidate, where=better)
     return best, taken
 
 
-def _reconstruct(taken: np.ndarray, units: np.ndarray, total: int) -> list[int]:
+def _reconstruct(taken: np.ndarray, units: np.ndarray, count: int, total: int) -> list[int]:
     chosen = []
     for i in range(len(units) - 1, -1, -1):
-        if total >= 0 and taken[i, total]:
+        if count > 0 and total >= 0 and taken[i, count, total]:
             chosen.append(i)
+            count -= 1
             total -= int(units[i])
     return chosen
 
 
-def _best_subset(durations: np.ndarray, values: np.ndarray, lower_s: int, upper_s: int) -> list[int]:
+def _best_subset(
+    durations: np.ndarray, values: np.ndarray, lower_s: int, upper_s: int, max_items: int
+) -> list[int]:
     units = np.ceil(durations / UNIT_S).astype(int)
-    capacity = upper_s // UNIT_S
-    best, taken = _knapsack(units, values, capacity)
-    reachable = [w for w in range(capacity + 1) if best[w] > -np.inf and w * UNIT_S >= lower_s]
-    for total in sorted(reachable, key=lambda w: (-best[w], -w)):
-        chosen = _reconstruct(taken, units, total)
+    max_items = min(max_items, len(units))
+    # Rounding up adds less than one unit per item, so a set of k items whose exact total fits the window
+    # has a unit total of at most upper_s // UNIT_S + k. The exact total is re-checked for every set.
+    capacity = upper_s // UNIT_S + max_items
+    best, taken = _knapsack(units, values, max_items, capacity)
+    reachable = np.isfinite(best) & (np.arange(capacity + 1) * UNIT_S >= lower_s)
+    reachable[0, :] = False  # the empty set is never a plan
+    counts, totals = np.nonzero(reachable)
+    for j in np.lexsort((counts, -totals, -best[counts, totals])):  # best value first, then longer total
+        chosen = _reconstruct(taken, units, int(counts[j]), int(totals[j]))
         exact = int(durations[chosen].sum())
         if lower_s <= exact <= upper_s:  # re-check exact seconds after rounding up to units
             return chosen
@@ -273,9 +287,9 @@ def select(
     """0/1 knapsack over 10-second units maximising Σ relevance with the total in ``[lower_s, upper_s]``.
 
     Returns the chosen indices (ascending) into the input lists, or ``[]`` if no set fits. Durations are
-    rounded up to whole units and the exact total is re-checked. If more than ``max_items`` are chosen, the
-    lowest-relevance item is dropped and the search re-runs. Ties are broken by video id, so input order does
-    not matter.
+    rounded up to whole units and the exact total is re-checked. The item count is part of the table, so the
+    best set with at most ``max_items`` videos is found directly. Ties are broken by video id, so input order
+    does not matter.
     """
     if not len(durations_s) == len(relevance) == len(ids):
         raise ValueError("durations_s, relevance and ids must have the same length")
@@ -284,17 +298,12 @@ def select(
     if max_items < 1 or upper_s < lower_s or upper_s <= 0:
         return []
 
+    if not ids:
+        return []
     order = sorted(range(len(ids)), key=lambda i: ids[i])  # tie-break by video id
-    active = list(order)
-    while active:
-        durations = np.array([durations_s[i] for i in active], dtype=float)
-        values = np.array([relevance[i] for i in active], dtype=float)
-        chosen = [active[k] for k in _best_subset(durations, values, lower_s, upper_s)]
-        if len(chosen) <= max_items:
-            return sorted(chosen)
-        weakest = min(chosen, key=lambda i: (relevance[i], ids[i]))
-        active.remove(weakest)
-    return []
+    durations = np.array([durations_s[i] for i in order], dtype=float)
+    values = np.array([relevance[i] for i in order], dtype=float)
+    return sorted(order[k] for k in _best_subset(durations, values, lower_s, upper_s, max_items))
 
 
 def total_window(c: InterpretedConstraints) -> tuple[int, int]:

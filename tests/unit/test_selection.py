@@ -92,6 +92,34 @@ def test_max_items_infeasible_returns_empty():
 
 
 @pytest.mark.req("FR-5.5")
+def test_exact_total_not_lost_to_unit_rounding():
+    # 299 s and 301 s round up to 30 + 31 units, but their exact total is 600 s.
+    assert select([299, 301], [0.7, 0.8], ["A", "B"], 600, 600, max_items=2) == [0, 1]
+
+
+@pytest.mark.req("FR-5.5")
+def test_item_limit_keeps_a_single_video_that_fits():
+    # The best pair is over max_items; the 540 s video alone still fits [540, 600].
+    assert select([540, 60], [0.4, 0.9], ["A", "B"], 540, 600, max_items=1) == [0]
+
+
+@pytest.mark.req("FR-5.5")
+@settings(max_examples=200, deadline=None)
+@given(problems(), st.integers(min_value=1, max_value=4))
+def test_select_matches_brute_force_with_item_limit(problem, max_items):
+    durations, relevance, lower, upper = problem
+    ids = [f"V{i:010d}" for i in range(len(durations))]
+    chosen = select(durations, relevance, ids, lower, upper, max_items=max_items)
+    optimum = brute_force(durations, relevance, lower, upper, max_items)
+    if optimum is None:
+        assert chosen == []
+    else:
+        assert 0 < len(chosen) <= max_items
+        assert lower <= sum(durations[i] for i in chosen) <= upper
+        assert sum(relevance[i] for i in chosen) == pytest.approx(optimum, abs=1e-9)
+
+
+@pytest.mark.req("FR-5.5")
 def test_deterministic_for_equal_relevance():
     durations = [300, 300, 300, 300]
     ids = ["VIDEO000004", "VIDEO000002", "VIDEO000003", "VIDEO000001"]
