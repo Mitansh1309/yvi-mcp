@@ -1,5 +1,6 @@
 """plan_playlist over fixture mode: preview, checks, cost, tokens and infeasible plans (FR-5.1–5.7)."""
 
+import re
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -14,6 +15,7 @@ from yvi_mcp.services.playlist_planner import build_checks, creation_cost, plan_
 
 NOW = datetime(2026, 11, 23, 10, tzinfo=UTC)
 REQUEST = "Build a 2 hour playlist on linear algebra, no video over 20 minutes, in English"
+MESSAGE = re.compile(r"^Best achievable total is \d+:\d\d:\d\d with \d+ videos; binding constraint: (.+)$")
 
 
 @pytest.fixture
@@ -24,6 +26,18 @@ def fixture_ctx(settings_fixture):
 def _languages(ctx, items):
     videos = ctx.provider.videos([item.video.id for item in items])
     return {video.language for video in videos}
+
+
+def _unsatisfiable(ctx, request, **structured):
+    stored = len(ctx.plan_store._plans)
+    with pytest.raises(YviError) as err:
+        plan_playlist(ctx, request, **structured)
+    assert err.value.code is ErrorCode.CONSTRAINTS_UNSATISFIABLE
+    assert err.value.hint
+    match = MESSAGE.match(err.value.message)
+    assert match, err.value.message
+    assert len(ctx.plan_store._plans) == stored  # nothing is stored for an infeasible plan
+    return err.value, match.group(1)
 
 
 @pytest.mark.req("FR-5.1", "FR-5.2", "FR-5.3", "FR-5.4", "FR-5.5", "FR-5.7", "IR-3")
@@ -101,6 +115,33 @@ def test_missing_duration_names_the_field(fixture_ctx):
     assert fixture_ctx.ledger.usage().get("search", 0) == 0
 
 
+@pytest.mark.req("FR-5.6")
+def test_guitar_chords_in_hindi_is_bound_by_language(fixture_ctx):
+    err, binding = _unsatisfiable(fixture_ctx, "3 hours of guitar chords in Hindi")
+    assert binding == "language"
+    assert err.details["binding_constraint"] == "language"
+    assert 0 < err.details["best_total_s"] < 3 * 3600
+    assert err.details["excluded_counts"]["wrong_language"] > 0
+    assert fixture_ctx.ledger.usage()["search"] <= 5
+
+
+@pytest.mark.req("FR-5.6")
+def test_item_limit_too_small_is_bound_by_max_length(fixture_ctx):
+    err, binding = _unsatisfiable(fixture_ctx, REQUEST, max_videos=3)
+    assert binding == "max_video_minutes"
+    assert err.details["best_count"] <= 3
+
+
+@pytest.mark.req("FR-5.5", "FR-5.6")
+def test_zero_tolerance_needs_an_exact_total(fixture_ctx):
+    result = plan_playlist(fixture_ctx, "90 minutes of python", tolerance_percent=0)
+    assert result.total_duration_s == 90 * 60
+    assert all(check.passed for check in result.checks)
+
+    _, binding = _unsatisfiable(fixture_ctx, "30 minutes of linear algebra in English", tolerance_percent=0)
+    assert binding == "not enough matching videos"
+
+
 @pytest.mark.req("FR-5.5")
 def test_max_videos_respected(fixture_ctx):
     result = plan_playlist(fixture_ctx, "1 hour of linear algebra in English", max_videos=3)
@@ -125,6 +166,14 @@ def test_phrases_not_understood_are_warned(fixture_ctx):
     result = plan_playlist(fixture_ctx, "1 hour of linear algebra, 30 minutes")
     assert result.warnings == ["Not understood: 30 minutes"]
     assert result.constraints.total_duration_minutes == 60
+
+
+@pytest.mark.req("FR-5.6")
+def test_shortage_when_nothing_can_be_relaxed(fixture_ctx):
+    _, binding = _unsatisfiable(
+        fixture_ctx, "10 hours of guitar chords", allow_unknown_language=True, max_videos=3
+    )
+    assert binding == "not enough matching videos"
 
 
 @pytest.mark.req("FR-5.5")

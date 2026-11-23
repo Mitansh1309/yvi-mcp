@@ -456,11 +456,7 @@ def plan_playlist(ctx: AppContext, request: str | None = None, **structured: Any
     kept = score_relevance(ctx, apply_filters(pool, c), c, seed)
     chosen = _select_from(kept, c)
     if not chosen:
-        raise YviError(
-            ErrorCode.CONSTRAINTS_UNSATISFIABLE,
-            "No set of videos fits the constraints",
-            hint="Ask for a shorter playlist, a broader topic or a wider tolerance_percent",
-        )
+        raise _unsatisfiable(pool, kept, c, seed, ctx)
 
     chosen.sort(key=lambda cand: (-cand.relevance, cand.video.id))  # B9 step 6
     items = [
@@ -487,4 +483,60 @@ def plan_playlist(ctx: AppContext, request: str | None = None, **structured: Any
         estimated_creation_cost=cost,
         instructions=instructions_text(cost),
         warnings=warnings,
+    )
+
+
+# --------------------------------------------------------------------------- infeasible (B9 step 7)
+
+
+def best_achievable(pool: CandidatePool, c: InterpretedConstraints) -> list[Candidate]:
+    """The set with the longest total that is still ≤ the target, within the item limit."""
+    _, upper = total_window(c)
+    cands = pool.candidates
+    durations = [cand.video.duration_s or 0 for cand in cands]
+    chosen = select(
+        durations, [float(d) for d in durations], [cand.video.id for cand in cands], 0, upper, c.max_videos
+    )
+    return [cands[i] for i in chosen]
+
+
+_HINTS = {
+    "language": "Allow other languages (or allow_unknown_language), or ask for a shorter playlist",
+    "max_video_minutes": "Allow longer videos (raise max_video_minutes), or ask for a shorter playlist",
+    "not enough matching videos": "Ask for a shorter playlist, a broader topic or a wider tolerance_percent",
+}
+
+
+def binding_constraint(
+    ctx: AppContext, pool: CandidatePool, c: InterpretedConstraints, seed: Video | None
+) -> str:
+    """The first relaxation (language → max length) that makes the plan feasible, else the shortage."""
+    relaxations: list[tuple[str, dict[str, Any]]] = []
+    if c.language is not None or not c.allow_unknown_language:
+        relaxations.append(("language", {"language": None, "allow_unknown_language": True}))
+    if c.max_video_minutes is not None:
+        relaxations.append(("max_video_minutes", {"max_video_minutes": None}))
+    for name, update in relaxations:
+        relaxed = c.model_copy(update=update)
+        if _select_from(score_relevance(ctx, apply_filters(pool, relaxed), relaxed, seed), relaxed):
+            return name
+    return "not enough matching videos"
+
+
+def _unsatisfiable(
+    pool: CandidatePool, kept: CandidatePool, c: InterpretedConstraints, seed: Video | None, ctx: AppContext
+) -> YviError:
+    best = best_achievable(kept, c)
+    total = sum(cand.video.duration_s or 0 for cand in best)
+    binding = binding_constraint(ctx, pool, c, seed)
+    return YviError(
+        ErrorCode.CONSTRAINTS_UNSATISFIABLE,
+        f"Best achievable total is {_h_mm_ss(total)} with {len(best)} videos; binding constraint: {binding}",
+        hint=_HINTS[binding],
+        details={
+            "best_total_s": total,
+            "best_count": len(best),
+            "binding_constraint": binding,
+            "excluded_counts": dict(kept.excluded_counts),
+        },
     )
