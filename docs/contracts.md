@@ -567,11 +567,15 @@ Nothing is persisted beyond the cache (FR-4.7).
    language (unless allowed), duplicates, and non-public videos. Count every exclusion in `excluded_counts`.
 4. **Relevance.** `r = 0.7·cos(query_vec, video_doc) + 0.3·(1 − rank/len(results))`, where `query_vec` comes from
    topic tokens plus the seed document if `seed_video_id` is given.
-5. **Selection** (`select(items, lower_s, upper_s, max_items)`):
-   - 0/1 knapsack in numpy over 10-second units, maximising Σr subject to the total being in `[T·(1−tol), T]`.
-   - Durations are rounded up to whole units, and the exact total is re-checked afterwards.
-   - If more than `max_items` are chosen, drop the lowest r and re-run.
-   - Ties are broken by video id.
+5. **Selection** (`select(durations_s, relevance, ids, lower_s, upper_s, max_items) -> list[int]`, the chosen
+   indices into the three parallel lists, ascending, or `[]` if no set fits):
+   - 0/1 knapsack in numpy over 10-second units with the item count as a second table dimension, maximising Σr
+     subject to the total being in `[T·(1−tol), T]` and at most `max_items` videos. The best set within the
+     item limit is found directly; nothing is dropped and re-run.
+   - Durations are rounded up to whole units. Rounding adds less than one unit per video, so the unit capacity is
+     `upper_s // 10 + max_items`; candidate sets are then taken best value first and the first whose exact
+     total in seconds lies in `[lower_s, upper_s]` is returned.
+   - Ties are broken by video id, so input order does not matter.
 6. **Order.** Relevance descending.
 7. **Infeasible case** (FR-5.6).
    - Compute the best achievable total. Then test relaxations in order: language → max length → (none).
