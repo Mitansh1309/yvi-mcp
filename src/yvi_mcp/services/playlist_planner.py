@@ -1,22 +1,36 @@
-"""Playlist planner core: gather candidates, filter them, score relevance and select a set (FR-5.3–FR-5.5).
+"""Playlist planner: gather candidates, filter, score, select, and build a checked preview (FR-5.1–FR-5.7).
 
-Day 4 scope. The preview, plan store and infeasible-plan errors are added on Day 5. This module only reads
-from YouTube; writing happens in ``services/playlist_creator.py``.
+``plan_playlist`` stores the preview in the plan store with a single-use confirmation token, or raises
+``CONSTRAINTS_UNSATISFIABLE`` with the binding constraint. This module only reads from YouTube; writing
+happens in ``services/playlist_creator.py``.
 """
 
-# Owner: SH, Day 4
+# Owner: SH, Days 4-5
 
 from __future__ import annotations
 
 import math
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 import numpy as np
 
-from yvi_mcp.models import SearchHit, Video
+from yvi_mcp.errors import ErrorCode, YviError
+from yvi_mcp.models import SearchHit, Video, normalise_language
 from yvi_mcp.parsing.chapters import parse_chapters
+from yvi_mcp.parsing.constraints import merge_constraints, parse_playlist_request
+from yvi_mcp.parsing.durations import format_hms
+from yvi_mcp.server.schemas import (
+    ConstraintCheck,
+    PlanConstraints,
+    PlanItem,
+    PlanResult,
+    QuotaUsage,
+    VideoView,
+)
+from yvi_mcp.services.lookup import to_video_view
+from yvi_mcp.services.plan_store import Plan
 from yvi_mcp.services.text import TfidfIndex, cosine, tokenize, top_terms, video_document
 
 if TYPE_CHECKING:
@@ -311,3 +325,166 @@ def total_window(c: InterpretedConstraints) -> tuple[int, int]:
     upper = int(round(c.total_duration_minutes * 60))
     lower = int(math.ceil(upper * (1 - c.tolerance_percent / 100)))
     return lower, upper
+
+
+def _select_from(pool: CandidatePool, c: InterpretedConstraints) -> list[Candidate]:
+    """The selected candidates for ``c``'s window and item limit, or ``[]`` if none fit."""
+    lower, upper = total_window(c)
+    cands = pool.candidates
+    chosen = select(
+        [cand.video.duration_s or 0 for cand in cands],
+        [cand.relevance for cand in cands],
+        [cand.video.id for cand in cands],
+        lower,
+        upper,
+        c.max_videos,
+    )
+    return [cands[i] for i in chosen]
+
+
+# --------------------------------------------------------------------------- preview (B9 steps 1, 6)
+
+
+def _h_mm_ss(seconds: int) -> str:
+    h, rest = divmod(int(seconds), 3600)
+    m, s = divmod(rest, 60)
+    return f"{h}:{m:02d}:{s:02d}"
+
+
+def _minutes(value: float) -> str:
+    return f"{value:g} min"
+
+
+def _view_language(video: VideoView) -> str | None:
+    """Same rule as ``Video.language``: audio language, else metadata language, as a two-letter code."""
+    return normalise_language(video.default_audio_language) or normalise_language(video.default_language)
+
+
+def build_checks(c: InterpretedConstraints, items: list[PlanItem]) -> list[ConstraintCheck]:
+    """One pass/fail check per constraint for the preview (FR-5.5)."""
+    durations = [item.video.duration_s or 0 for item in items]
+    total = sum(durations)
+    lower, upper = total_window(c)
+    ids = [item.video.id for item in items]
+    longest = max(durations, default=0)
+    shortest = min(durations, default=0)
+    languages = sorted({_view_language(item.video) or "unknown" for item in items})
+    window = f"{_h_mm_ss(total)} in [{_h_mm_ss(lower)}, {_h_mm_ss(upper)}]"
+
+    checks = [ConstraintCheck(name="total_duration", passed=lower <= total <= upper, detail=window)]
+    if c.max_video_minutes is None:
+        checks.append(ConstraintCheck(name="max_video_minutes", passed=True, detail="no limit"))
+    else:
+        checks.append(
+            ConstraintCheck(
+                name="max_video_minutes",
+                passed=longest <= c.max_video_minutes * 60,
+                detail=f"longest {_h_mm_ss(longest)}, limit {_minutes(c.max_video_minutes)}",
+            )
+        )
+    if c.min_video_minutes is None:
+        checks.append(ConstraintCheck(name="min_video_minutes", passed=True, detail="no limit"))
+    else:
+        checks.append(
+            ConstraintCheck(
+                name="min_video_minutes",
+                passed=shortest >= c.min_video_minutes * 60,
+                detail=f"shortest {_h_mm_ss(shortest)}, limit {_minutes(c.min_video_minutes)}",
+            )
+        )
+    if c.language is None:
+        checks.append(ConstraintCheck(name="language", passed=True, detail="any language"))
+    else:
+        allowed = {c.language, "unknown"} if c.allow_unknown_language else {c.language}
+        checks.append(
+            ConstraintCheck(
+                name="language",
+                passed=set(languages) <= allowed,
+                detail=f"wanted {c.language}, found {', '.join(languages) or 'none'}",
+            )
+        )
+    checks.append(
+        ConstraintCheck(
+            name="max_videos", passed=len(items) <= c.max_videos, detail=f"{len(items)} of {c.max_videos}"
+        )
+    )
+    checks.append(
+        ConstraintCheck(
+            name="no_duplicates",
+            passed=len(set(ids)) == len(ids),
+            detail=f"{len(set(ids))} distinct of {len(ids)}",
+        )
+    )
+    return checks
+
+
+def creation_cost(count: int) -> QuotaUsage:
+    """Units to create the playlist: one ``playlists.insert`` plus one ``playlistItems.insert`` per video."""
+    return QuotaUsage(units=50 + 50 * count)
+
+
+def instructions_text(cost: QuotaUsage) -> str:
+    """The B8 confirmation line shown under the preview."""
+    return f"Reply yes to create this playlist (private by default). Estimated cost: {cost.units} units."
+
+
+def _seed(ctx: AppContext, seed_video_id: str | None) -> Video | None:
+    if not seed_video_id:
+        return None
+    found = ctx.provider.videos([seed_video_id])
+    if not found:
+        raise YviError(
+            ErrorCode.NOT_FOUND,
+            f"seed_video_id: video {seed_video_id} not found, private or deleted",
+            hint="Check the video id or leave seed_video_id out",
+        )
+    return found[0]
+
+
+def plan_playlist(ctx: AppContext, request: str | None = None, **structured: Any) -> PlanResult:
+    """Build a checked playlist preview and store it with a single-use confirmation token (FR-5.1–5.7).
+
+    Structured values win over values parsed from ``request``. Nothing is written to YouTube here. If no set
+    of videos fits, ``CONSTRAINTS_UNSATISFIABLE`` is raised and nothing is stored.
+    """
+    seed_video_id = structured.pop("seed_video_id", None)
+    parsed = parse_playlist_request(request or "")
+    c = merge_constraints(parsed, structured)
+    seed = _seed(ctx, seed_video_id)
+
+    pool = gather_candidates(ctx, c, seed)
+    kept = score_relevance(ctx, apply_filters(pool, c), c, seed)
+    chosen = _select_from(kept, c)
+    if not chosen:
+        raise YviError(
+            ErrorCode.CONSTRAINTS_UNSATISFIABLE,
+            "No set of videos fits the constraints",
+            hint="Ask for a shorter playlist, a broader topic or a wider tolerance_percent",
+        )
+
+    chosen.sort(key=lambda cand: (-cand.relevance, cand.video.id))  # B9 step 6
+    items = [
+        PlanItem(position=i, video=to_video_view(ctx, cand.video), relevance=round(cand.relevance, 4))
+        for i, cand in enumerate(chosen, start=1)
+    ]
+    total = sum(item.video.duration_s or 0 for item in items)
+    cost = creation_cost(len(items))
+    constraints = PlanConstraints(**c.model_dump())
+    plan = Plan(constraints=constraints, items=items)
+    plan_id, token = ctx.plan_store.create(plan)
+
+    warnings = [f"Not understood: {phrase}" for phrase in parsed.unparsed]
+    return PlanResult(
+        plan_id=plan_id,
+        confirmation_token=token,
+        expires_at=plan.expires_at,
+        constraints=constraints,
+        items=items,
+        total_duration_s=total,
+        total_duration_hms=format_hms(total),
+        checks=build_checks(c, items),
+        excluded_counts=dict(kept.excluded_counts),
+        estimated_creation_cost=cost,
+        instructions=instructions_text(cost),
+        warnings=warnings,
+    )
