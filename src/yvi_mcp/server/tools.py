@@ -5,7 +5,7 @@ runs its service through ``runner.run_tool`` (quota estimate and guard, call con
 returns a ``server.schemas`` model whose ``summary`` is built here with ``server.formatting``.
 """
 
-# Owner: MS, Day 2 (lookup and quota tools Day 4)
+# Owner: MS, Day 2 (lookup and quota tools Day 4; find_similar_videos and auth_status Day 5)
 
 from typing import Annotated, Literal
 
@@ -17,13 +17,15 @@ from yvi_mcp.server import formatting as fmt
 from yvi_mcp.server.context import AppContext
 from yvi_mcp.server.runner import run_tool
 from yvi_mcp.server.schemas import (
+    AuthStatus,
     ChannelDetailsResult,
     QuotaStatus,
     ResolveResult,
     SearchResult,
+    SimilarVideosResult,
     VideoDetailsResult,
 )
-from yvi_mcp.services import lookup, quota_status
+from yvi_mcp.services import lookup, quota_status, similar_videos
 
 # IR-8: every tool except create_playlist is read-only, non-destructive, idempotent, open-world.
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
@@ -65,6 +67,21 @@ def _search_summary(r: SearchResult) -> SearchResult:
 
 def _quota_summary(r: QuotaStatus) -> QuotaStatus:
     r.summary = fmt.quota_summary(r)
+    return r
+
+
+def _similar_summary(r: SimilarVideosResult) -> SimilarVideosResult:
+    seed = r.seed
+    heading = (
+        f"Videos similar to **{fmt.escape_cell(seed.title)}** by {fmt.escape_cell(seed.channel_title, 40)} "
+        f"([watch]({seed.url})), from {r.candidates_considered} candidates:"
+    )
+    r.summary = fmt.with_attribution(heading, fmt.video_table(r.items), fmt.warning_lines(r.warnings))
+    return r
+
+
+def _auth_summary(r: AuthStatus) -> AuthStatus:
+    r.summary = fmt.auth_table(r)
     return r
 
 
@@ -189,3 +206,61 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
         return run_tool(
             ctx, "get_quota_status", {}, lambda: _quota_summary(quota_status.get_quota_status(ctx))
         )
+
+    @mcp.tool(
+        name="find_similar_videos",
+        description=(
+            "Find YouTube videos similar to a given video, ranked by topic, title, tags, category, language, "
+            "length and recency (never by views or likes). Each result says why it matched. "
+            "Costs up to 3 search calls and 10 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def find_similar_videos(
+        video_ref: Annotated[str, Field(max_length=500, description="The seed video's URL or ID")],
+        max_results: Annotated[int, Field(ge=1, le=50)] = 10,
+        max_duration_minutes: Annotated[
+            float | None, Field(gt=0, le=1440, description="Only videos at most this long")
+        ] = None,
+        language: Annotated[
+            str | None, Field(max_length=30, description="Language name or 2-letter code, e.g. Hindi or hi")
+        ] = None,
+        published_after: Annotated[
+            str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")
+        ] = None,
+        exclude_channel_ids: Annotated[
+            list[str], Field(max_length=50, description="Channel IDs to leave out")
+        ] = [],  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
+        same_channel_allowed: Annotated[
+            bool, Field(description="Allow results from the seed video's own channel")
+        ] = True,
+    ) -> SimilarVideosResult:
+        params = {"video_ref": video_ref, "max_results": max_results}
+        return run_tool(
+            ctx,
+            "find_similar_videos",
+            params,
+            lambda: _similar_summary(
+                similar_videos.find_similar_videos(
+                    ctx,
+                    video_ref,
+                    max_results=max_results,
+                    max_duration_minutes=max_duration_minutes,
+                    language=language,
+                    published_after=published_after,
+                    exclude_channel_ids=exclude_channel_ids,
+                    same_channel_allowed=same_channel_allowed,
+                )
+            ),
+        )
+
+    @mcp.tool(
+        name="auth_status",
+        description=(
+            "Whether the user is signed in to YouTube, with which permissions, whether the account has a "
+            "channel and when access expires. Never shows tokens. Costs no quota."
+        ),
+        annotations=READ_ONLY_LOCAL,
+    )
+    def auth_status() -> AuthStatus:
+        return run_tool(ctx, "auth_status", {}, lambda: _auth_summary(ctx.token_manager.status()))
