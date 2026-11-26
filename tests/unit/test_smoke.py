@@ -18,11 +18,3 @@ def test_version_command_prints_version():
     result = CliRunner().invoke(app, ["version"])
     assert result.exit_code == 0
     assert result.stdout.strip() == "0.1.0"
-
-
-@pytest.mark.req("IR-5")
-@pytest.mark.parametrize("args", [["cache", "clear"], ["quota", "status"]])  # auth: real since Day 4
-def test_sub_commands_are_stubs_until_implemented(args):
-    result = CliRunner().invoke(app, args)
-    assert result.exit_code == 2
-    assert "not implemented yet" in result.output
