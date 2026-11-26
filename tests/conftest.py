@@ -6,6 +6,7 @@ modules they need land.
 
 # Owner: MS, Day 1 (mcp_client and settings_fixture added Day 2)
 
+import contextlib
 import os
 
 import pytest
@@ -36,8 +37,26 @@ def settings_fixture(tmp_path, monkeypatch) -> Settings:
 
 
 @pytest.fixture
-async def mcp_client(settings_fixture):
+def mcp_app(settings_fixture):
+    """A fresh server in fixture mode; ``mcp_app.yvi_context`` is its AppContext."""
+    return create_app(settings_fixture)
+
+
+@pytest.fixture
+async def mcp_client(mcp_app):
     """An in-memory MCP client session connected to a fresh server (TQ-3)."""
-    app = create_app(settings_fixture)
-    async with create_connected_server_and_client_session(app._mcp_server) as client:
+    async with create_connected_server_and_client_session(mcp_app._mcp_server) as client:
         yield client
+
+
+@contextlib.asynccontextmanager
+async def _client_for(settings: Settings):
+    app = create_app(settings)
+    async with create_connected_server_and_client_session(app._mcp_server) as client:
+        yield client, app.yvi_context
+
+
+@pytest.fixture
+def client_for():
+    """``async with client_for(settings) as (client, ctx)``: a server built with custom settings."""
+    return _client_for

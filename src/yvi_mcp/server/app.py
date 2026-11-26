@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.server import tools
+from yvi_mcp.server.context import AppContext, build_context
 
 SERVER_NAME = "yvi-mcp"
 INSTRUCTIONS = "YouTube Video Intelligence tools. Never create playlists without explicit user confirmation."
@@ -58,8 +59,11 @@ class YviFastMCP(FastMCP):
             raise
 
 
-def create_app(settings: Settings | None = None) -> FastMCP:
+def create_app(settings: Settings | None = None, ctx: AppContext | None = None) -> FastMCP:
+    """A fresh server. ``ctx`` (tests) replaces the runtime built from ``settings``."""
     settings = settings or Settings()
+    ctx = ctx or build_context(settings)
     mcp = YviFastMCP(SERVER_NAME, instructions=INSTRUCTIONS, log_level=settings.log_level)
-    tools.register(mcp, settings)
+    mcp.yvi_context = ctx  # type: ignore[attr-defined]  # lets tests and resources reach the runtime
+    tools.register(mcp, ctx)
     return mcp
