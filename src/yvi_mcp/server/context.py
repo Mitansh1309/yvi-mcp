@@ -23,6 +23,7 @@ from yvi_mcp.providers.base import Clock, SystemClock, Transport, YouTubeProvide
 from yvi_mcp.quota.estimator import Estimate, estimate
 from yvi_mcp.quota.guard import QuotaGuard
 from yvi_mcp.quota.ledger import Ledger
+from yvi_mcp.services.plan_store import PlanStore
 from yvi_mcp.transports.auth import AuthCheckingTransport
 from yvi_mcp.transports.caching import CachingTransport
 from yvi_mcp.transports.live import LiveTransport
@@ -104,5 +105,6 @@ def build_context(
         estimator=partial(estimate, config=config),
         cache=cache,
         token_manager=token_manager,
+        plan_store=PlanStore(settings, clock),
         weights=load_weights(),
     )
