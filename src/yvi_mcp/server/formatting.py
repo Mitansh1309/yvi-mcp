@@ -16,6 +16,7 @@ from yvi_mcp.errors import YviError
 from yvi_mcp.parsing.durations import format_hms
 from yvi_mcp.quota.guard import tz_abbreviation
 from yvi_mcp.server.schemas import (
+    AuthStatus,
     ChannelView,
     ItemError,
     QuotaStatus,
@@ -139,6 +140,28 @@ def quota_summary(status: QuotaStatus) -> str:
         top += [f"- {c.tool_name}: {c.units} units, {c.search_calls} searches" for c in status.top_calls]
         parts.append("\n".join(top))
     return "\n\n".join(parts)
+
+
+SCOPE_PREFIX = "https://www.googleapis.com/auth/"
+
+
+def auth_table(status: AuthStatus) -> str:
+    """Sign-in state for ``auth_status`` (FR-6.4). Built only from AuthStatus fields, which hold no tokens."""
+    channel = {True: "yes", False: "no", None: "unknown"}[status.has_channel]
+    scopes = ", ".join(s.removeprefix(SCOPE_PREFIX) for s in status.scopes) or "-"
+    expiry = f"{status.token_expiry:%Y-%m-%d %H:%M} UTC" if status.token_expiry else "-"
+    rows = [
+        ("Mode", status.mode),
+        ("Signed in", "yes" if status.authorised else "no"),
+        ("Scopes", scopes),
+        ("YouTube channel", channel if status.authorised else "-"),
+        ("Access token expires", expiry),
+        ("Token storage", status.storage),
+    ]
+    table = "\n".join(["| | |", "|---|---|", *[f"| {label} | {value} |" for label, value in rows]])
+    if not status.authorised:
+        table += "\n\nNot signed in. Run `uv run yvi-mcp auth login` in a terminal to sign in."
+    return table
 
 
 def with_attribution(*parts: str) -> str:
