@@ -102,6 +102,14 @@ def test_wrong_or_missing_token_is_rejected(store):
 
 
 @pytest.mark.req("FR-5.7")
+@pytest.mark.parametrize("bad", ["é", "tökén", "令牌", "\u0000", "a" * 32 + "é"])
+def test_non_ascii_token_is_rejected_and_the_valid_token_still_works(store, bad):
+    plan_id, token = store.create(_plan("AAAAAAAAAA1"))
+    _refused(store, plan_id, bad, "does not match")
+    assert store.validate(plan_id, token).id == plan_id
+
+
+@pytest.mark.req("FR-5.7")
 def test_hash_changes_if_items_change_and_the_token_stops_working(store):
     plan = _plan("AAAAAAAAAA1", "AAAAAAAAAA2")
     plan_id, token = store.create(plan)
