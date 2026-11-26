@@ -72,3 +72,21 @@ def test_quota_status_prints_the_tool_table(settings):
     assert "Resets at" in out and "midnight Pacific" in out
     assert "search_videos: 1 units, 1 searches" in out
 
+
+@pytest.mark.req("FR-6.5", "NFR-SEC-6")
+def test_logout_purges_personal_cache(settings):
+    from yvi_mcp.auth.cli import purge_user_cache
+
+    _fill(settings)
+    assert purge_user_cache(settings) == 1
+    assert _count(settings) == 2
+
+
+@pytest.mark.req("FR-6.5", "IR-5")
+def test_fixture_logout_reports_purged_items(settings, monkeypatch):
+    monkeypatch.setenv("YVI_FIXTURE_AUTH", "ok")
+    _fill(settings)
+    result = runner.invoke(app, ["auth", "logout"])
+    assert result.exit_code == 0, result.output
+    assert _count(settings) == 2
+    assert "1 cached personal items purged" in result.output
