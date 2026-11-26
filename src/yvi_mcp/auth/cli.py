@@ -32,8 +32,14 @@ def check_channel(settings: Settings, manager) -> bool | None:
 
 
 def purge_user_cache(settings: Settings) -> int:
-    """Delete cached per-user responses (FR-6.5, NFR-SEC-6). The cache itself lands on Day 5."""
-    return 0
+    """Delete cached per-user responses (FR-6.5, NFR-SEC-6); returns how many were removed."""
+    from yvi_mcp.cache.store import CacheStore
+
+    store = CacheStore(settings)
+    try:
+        return store.purge_user_data()
+    finally:
+        store.close()
 
 
 def _fail(err: YviError) -> None:

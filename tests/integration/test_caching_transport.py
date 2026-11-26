@@ -1,0 +1,128 @@
+import time
+from datetime import UTC, datetime
+
+import pytest
+
+from yvi_mcp.cache.store import CacheStore
+from yvi_mcp.config import Settings
+from yvi_mcp.errors import ErrorCode, YviError
+from yvi_mcp.providers.base import ApiCall, FixedClock
+from yvi_mcp.quota.ledger import Ledger
+from yvi_mcp.runtime import CallInfo, current_call
+from yvi_mcp.server.schemas import VideoDetailsResult
+from yvi_mcp.transports.caching import CachingTransport
+from yvi_mcp.transports.quota import QuotaTrackingTransport
+
+pytestmark = pytest.mark.anyio
+
+VIDEO = {"refs": ["LA000000001"]}
+
+
+def _quota(result):
+    return VideoDetailsResult.model_validate(result.structuredContent).quota
+
+
+@pytest.mark.req("FR-7.8", "FR-7.1")
+async def test_second_identical_call_costs_nothing(mcp_client, mcp_app):
+    first = await mcp_client.call_tool("get_video_details", VIDEO)
+    second = await mcp_client.call_tool("get_video_details", VIDEO)
+    assert first.isError is False and second.isError is False
+    assert _quota(first).units >= 1 and _quota(first).cache_hits == 0
+    assert _quota(second).units == 0 and _quota(second).cache_hits == 1
+    assert first.structuredContent["videos"] == second.structuredContent["videos"]
+    ledger = mcp_app.yvi_context.ledger
+    rows = ledger.conn.execute("SELECT api_method, cost, outcome FROM ledger WHERE cache_hit = 1").fetchall()
+    assert rows == [("videos.list", 0, "cache_hit")]
+
+
+@pytest.mark.req("FR-7.8")
+async def test_fresh_true_refetches_and_refreshes_the_cache(mcp_client):
+    await mcp_client.call_tool("get_video_details", VIDEO)
+    fresh = await mcp_client.call_tool("get_video_details", {**VIDEO, "fresh": True})
+    assert _quota(fresh).units >= 1 and _quota(fresh).cache_hits == 0
+    again = await mcp_client.call_tool("get_video_details", VIDEO)
+    assert _quota(again).units == 0 and _quota(again).cache_hits == 1
+
+
+@pytest.mark.req("NFR-PERF-1")
+async def test_cached_reads_answer_within_one_second(mcp_client):
+    await mcp_client.call_tool("get_video_details", VIDEO)
+    timings = []
+    for _ in range(20):
+        start = time.perf_counter()
+        result = await mcp_client.call_tool("get_video_details", VIDEO)
+        timings.append(time.perf_counter() - start)
+        assert _quota(result).cache_hits == 1
+    timings.sort()
+    assert timings[int(0.95 * len(timings)) - 1] < 1.0  # p95
+
+
+class Recorder:
+    """Inner transport that counts requests."""
+
+    def __init__(self, fail: YviError | None = None):
+        self.calls: list[ApiCall] = []
+        self.fail = fail
+
+    def send(self, call: ApiCall) -> dict:
+        self.calls.append(call)
+        if self.fail:
+            raise self.fail
+        return {"items": [{"id": f"PL{len(self.calls)}"}]}
+
+
+@pytest.fixture
+def chain(tmp_path):
+    settings = Settings(_env_file=None, mode="fixture", data_dir=tmp_path)
+    clock = FixedClock(datetime(2026, 11, 23, 10, tzinfo=UTC))
+    ledger = Ledger(settings, clock=clock)
+    store = CacheStore(settings, clock, conn=ledger.conn)
+    recorder = Recorder()
+    transport = CachingTransport(QuotaTrackingTransport(recorder, ledger), store, ledger)
+    yield transport, recorder, store, ledger
+    ledger.close()
+
+
+@pytest.mark.req("FR-7.8")
+def test_post_is_never_cached(chain):
+    transport, recorder, store, ledger = chain
+    call = ApiCall("playlists.insert", "POST", "/playlists", {"part": "snippet"}, {"snippet": {}}, True)
+    assert transport.send(call) == {"items": [{"id": "PL1"}]}
+    assert transport.send(call) == {"items": [{"id": "PL2"}]}
+    assert len(recorder.calls) == 2 and store.count() == 0
+    assert ledger.conn.execute("SELECT SUM(cache_hit) FROM ledger").fetchone() == (0,)
+
+
+@pytest.mark.req("FR-7.8")
+def test_errors_are_not_cached(chain):
+    transport, recorder, store, _ = chain
+    recorder.fail = YviError(ErrorCode.UPSTREAM_ERROR, "boom", details={"http_status": 500})
+    call = ApiCall("videos.list", "GET", "/videos", {"id": "LA000000001"})
+    for _ in range(2):
+        with pytest.raises(YviError):
+            transport.send(call)
+    assert len(recorder.calls) == 2 and store.count() == 0
+
+
+@pytest.mark.req("FR-7.8", "FR-7.5")
+def test_cache_hits_are_served_even_when_quota_is_exhausted(chain):
+    transport, recorder, _, ledger = chain
+    call = ApiCall("videos.list", "GET", "/videos", {"id": "LA000000001"})
+    first = transport.send(call)
+    ledger.mark_exhausted("units")
+    assert transport.send(call) == first
+    assert len(recorder.calls) == 1
+
+
+@pytest.mark.req("FR-7.8")
+def test_hits_are_attributed_to_the_current_tool_call(chain):
+    transport, _, _, ledger = chain
+    call = ApiCall("search.list", "GET", "/search", {"q": "pasta"})
+    transport.send(call)
+    token = current_call.set(CallInfo(tool_name="search_videos", call_id="c1"))
+    try:
+        transport.send(call)
+    finally:
+        current_call.reset(token)
+    assert ledger.usage_for_call("c1") == {"units": 0, "search_calls": 0, "cache_hits": 1}
+    assert ledger.usage() == {"units": 0, "search": 1}  # only the first request was charged

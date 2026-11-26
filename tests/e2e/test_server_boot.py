@@ -42,8 +42,8 @@ async def test_bare_channel_id_and_handle(mcp_client):
 
     handle = await mcp_client.call_tool("resolve_input", {"ref": "@la_channel1", "expect": "channel"})
     assert handle.isError is False
-    assert handle.structuredContent["via"] == "handle" and handle.structuredContent["id"] is None
-    assert handle.structuredContent["warnings"] == ["handle resolution arrives Day 4"]
+    assert handle.structuredContent["via"] == "handle"
+    assert handle.structuredContent["id"].startswith("UCLA")  # resolved through the API since Day 4
 
 
 @pytest.mark.req("IR-9", "FR-8.3", "IR-4")

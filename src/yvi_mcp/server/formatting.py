@@ -14,7 +14,15 @@ from collections.abc import Sequence
 
 from yvi_mcp.errors import YviError
 from yvi_mcp.parsing.durations import format_hms
-from yvi_mcp.server.schemas import RankedChannel, RankedVideo
+from yvi_mcp.quota.guard import tz_abbreviation
+from yvi_mcp.server.schemas import (
+    ChannelView,
+    ItemError,
+    QuotaStatus,
+    RankedChannel,
+    RankedVideo,
+    VideoView,
+)
 
 ATTRIBUTION = "Data from YouTube; links open youtube.com."
 VIDEO_HEADER = "| # | Title | Channel | Length | Published | Link | Why |\n|---|---|---|---|---|---|---|"
@@ -68,6 +76,69 @@ def channel_table(items: Sequence[RankedChannel]) -> str:
             f"| {item.rank} | {escape_cell(c.title)} | {subs} | {count} | [channel]({c.url}) | {why} |"
         )
     return "\n".join(rows)
+
+
+DETAILS_HEADER = (
+    "| # | Title | Channel | Length | Published | Category | Chapters | Link |\n"
+    "|---|---|---|---|---|---|---|---|"
+)
+
+
+def details_table(videos: Sequence[VideoView]) -> str:
+    """Compact table for ``get_video_details`` and channel uploads: no descriptions, chapter count only."""
+    if not videos:
+        return "_No videos._"
+    rows = [DETAILS_HEADER]
+    for n, v in enumerate(videos, start=1):
+        title, channel = escape_cell(v.title), escape_cell(v.channel_title, 40)
+        rows.append(
+            f"| {n} | {title} | {channel} | {hms(v.duration_s)} | {v.published_at:%Y-%m-%d} "
+            f"| {escape_cell(v.category_name, 30) or '-'} | {len(v.chapters)} | [watch]({v.url}) |"
+        )
+    return "\n".join(rows)
+
+
+def item_errors(errors: Sequence[ItemError]) -> str:
+    if not errors:
+        return ""
+    lines = ["**Could not fetch:**"]
+    lines += [f"- `{escape_cell(e.ref, 60)}`: {e.code}: {escape_cell(e.message, 120)}" for e in errors]
+    return "\n".join(lines)
+
+
+def warning_lines(warnings: Sequence[str]) -> str:
+    return "\n".join(f"> ⚠ {escape_cell(w, 200)}" for w in warnings)
+
+
+def channel_line(channel: ChannelView) -> str:
+    subs = "hidden" if channel.subscriber_count is None else f"{channel.subscriber_count:,}"
+    videos = "?" if channel.video_count is None else f"{channel.video_count:,}"
+    handle = f" ({channel.handle})" if channel.handle else ""
+    return (
+        f"**{escape_cell(channel.title)}**{handle}: {subs} subscribers, {videos} videos. "
+        f"[channel]({channel.url})"
+    )
+
+
+def quota_summary(status: QuotaStatus) -> str:
+    rows = ["| Bucket | Used | Remaining | Reserve | Budget | Daily limit |", "|---|---|---|---|---|---|"]
+    for b in status.buckets:
+        flag = " (exhausted)" if b.exhausted else ""
+        rows.append(
+            f"| {b.name}{flag} | {b.used:,} | {b.remaining:,} | {b.reserved:,} | {b.budget:,} | {b.limit:,} |"
+        )
+    local = status.resets_at_local
+    parts = [
+        f"Quota model: **{status.model}**.",
+        "\n".join(rows),
+        f"Resets at {local:%H:%M} {tz_abbreviation(local)} "
+        f"({status.resets_at_utc:%H:%M} UTC, midnight Pacific).",
+    ]
+    if status.top_calls:
+        top = ["Most expensive calls today:"]
+        top += [f"- {c.tool_name}: {c.units} units, {c.search_calls} searches" for c in status.top_calls]
+        parts.append("\n".join(top))
+    return "\n\n".join(parts)
 
 
 def with_attribution(*parts: str) -> str:

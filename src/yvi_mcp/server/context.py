@@ -1,8 +1,8 @@
 """Runtime wiring: ``AppContext`` and ``build_context`` (docs/contracts.md B6; ADR-0011, CON-8).
 
 The transport chain is ``ApiYouTubeProvider(Caching(QuotaTracking(base)))`` where ``base`` is
-``LiveTransport`` in live mode or ``FixtureTransport`` in fixture mode. Until the cache lands (Day 5) the
-caching layer is a pass-through; the token manager arrives on Day 4 and the plan store on Day 5.
+``LiveTransport`` in live mode or ``FixtureTransport`` in fixture mode. The caching layer (PK, Day 5) shares
+the ledger's SQLite connection.
 """
 
 # Owner: MS, Day 3
@@ -15,29 +15,21 @@ from functools import partial
 from typing import Any
 
 from yvi_mcp.auth.manager import FixtureTokenManager, TokenManager
+from yvi_mcp.cache.store import CacheStore
 from yvi_mcp.config import Settings, load_weights
 from yvi_mcp.errors import YviError
 from yvi_mcp.providers.api_provider import ApiYouTubeProvider
-from yvi_mcp.providers.base import ApiCall, Clock, SystemClock, Transport, YouTubeProvider
+from yvi_mcp.providers.base import Clock, SystemClock, Transport, YouTubeProvider
 from yvi_mcp.quota.estimator import Estimate, estimate
 from yvi_mcp.quota.guard import QuotaGuard
 from yvi_mcp.quota.ledger import Ledger
 from yvi_mcp.services.plan_store import PlanStore
 from yvi_mcp.transports.auth import AuthCheckingTransport
+from yvi_mcp.transports.caching import CachingTransport
 from yvi_mcp.transports.live import LiveTransport
 from yvi_mcp.transports.quota import QuotaTrackingTransport
 
 Estimator = Callable[[str, Mapping[str, Any]], Estimate]
-
-
-class PassThroughCache:
-    """Placeholder for ``CachingTransport`` (Day 5): forwards every call unchanged."""
-
-    def __init__(self, inner: Transport) -> None:
-        self.inner = inner
-
-    def send(self, call: ApiCall) -> dict:
-        return self.inner.send(call)
 
 
 @dataclass
@@ -48,7 +40,7 @@ class AppContext:
     ledger: Ledger
     guard: QuotaGuard
     estimator: Estimator
-    cache: Any = None  # CacheStore from Day 5
+    cache: CacheStore | None = None
     token_manager: Any = None  # TokenManager from Day 4
     plan_store: Any = None  # PlanStore from Day 5
     weights: dict = field(default_factory=dict)
@@ -102,7 +94,8 @@ def build_context(
             base_transport = AuthCheckingTransport(fixture_transport(settings), token_manager)
         else:
             base_transport = LiveTransport(settings, token_manager)
-    chain = PassThroughCache(QuotaTrackingTransport(base_transport, ledger, config))
+    cache = CacheStore(settings, clock, conn=ledger.conn)
+    chain = CachingTransport(QuotaTrackingTransport(base_transport, ledger, config), cache, ledger, config)
     return AppContext(
         settings=settings,
         clock=clock,
@@ -110,6 +103,7 @@ def build_context(
         ledger=ledger,
         guard=QuotaGuard(ledger, config, settings),
         estimator=partial(estimate, config=config),
+        cache=cache,
         token_manager=token_manager,
         plan_store=PlanStore(settings, clock),
         weights=load_weights(),
