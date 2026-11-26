@@ -9,7 +9,8 @@ import yvi_mcp.transports.fixture as fixture_module
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.providers.base import FixedClock
-from yvi_mcp.server.context import AppContext, PassThroughCache, build_context
+from yvi_mcp.server.context import AppContext, build_context
+from yvi_mcp.transports.caching import CachingTransport
 from yvi_mcp.transports.live import LiveTransport
 from yvi_mcp.transports.quota import QuotaTrackingTransport
 
@@ -54,7 +55,8 @@ def test_chain_records_one_unit_per_request(tmp_path):
 def test_chain_order_and_live_base(tmp_path):
     ctx = build_context(settings(tmp_path))
     chain = ctx.provider.transport
-    assert isinstance(chain, PassThroughCache)
+    assert isinstance(chain, CachingTransport)
+    assert chain.store is ctx.cache
     assert isinstance(chain.inner, QuotaTrackingTransport)
     assert isinstance(chain.inner.inner, LiveTransport)
 
