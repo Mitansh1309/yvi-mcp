@@ -1,16 +1,19 @@
-"""Weighted video similarity components and result explanations (FR-1.3, FR-1.6)."""
+"""Weighted video and channel similarity components (FR-1.3, FR-1.6, FR-2.4)."""
 
 # Owner: SS, Day 4
 
 import math
+from collections import Counter
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from statistics import median
 
-from yvi_mcp.models import Video
+from yvi_mcp.models import Channel, Video
 from yvi_mcp.parsing.durations import format_hms
 from yvi_mcp.services.text import cosine
 
 
-def duration_sim(a: int | None, b: int | None) -> float:
+def duration_sim(a: float | None, b: float | None) -> float:
     """Logarithmic similarity of known durations, falling to zero at a ratio of ten."""
     if a is None or b is None or min(a, b) <= 0:
         return 0.0
@@ -83,3 +86,51 @@ def reasons_for_video(
     ordered = sorted(contributions, key=lambda name: -contributions[name])
     result = [reasons[name] for name in ordered if contributions[name] > 0 and reasons.get(name)]
     return result[:3] or ["no shared metadata signals"]
+
+
+@dataclass(frozen=True)
+class ChannelProfile:
+    """Channel metadata and the signals derived from its recent uploads."""
+
+    channel: Channel
+    document: list[str]
+    categories: dict[str, float]
+    median_duration_s: float | None
+    uploads_per_30_days: float | None
+
+
+def category_distribution(videos: Iterable[Video]) -> dict[str, float]:
+    """Return each known category's share of classified uploads."""
+    counts = Counter(video.category_id for video in videos if video.category_id)
+    total = counts.total()
+    return {category: count / total for category, count in counts.items()}
+
+
+def median_duration(videos: Iterable[Video]) -> float | None:
+    """Return the median known, positive upload duration, in seconds."""
+    durations = [
+        video.duration_s for video in videos if video.duration_s is not None and video.duration_s > 0
+    ]
+    return median(durations) if durations else None
+
+
+def score_channel(
+    seed_vec: dict[str, float],
+    cand_vec: dict[str, float],
+    seed: ChannelProfile,
+    candidate: ChannelProfile,
+    weights: Mapping[str, float],
+) -> tuple[float, dict[str, float]]:
+    """Return the score and weighted contributions without using subscriber counts."""
+    category_norm = math.hypot(*seed.categories.values()) * math.hypot(*candidate.categories.values())
+    components = {
+        "text_cos": cosine(seed_vec, cand_vec),
+        "topic_jaccard": topic_jaccard(seed.channel.topic_categories, candidate.channel.topic_categories),
+        "category_distribution_cos": cosine(seed.categories, candidate.categories) / category_norm
+        if category_norm
+        else 0.0,
+        "duration_profile_sim": duration_sim(seed.median_duration_s, candidate.median_duration_s),
+    }
+    contributions = {name: weights[name] * value for name, value in components.items()}
+    total = math.fsum(contributions.values())
+    return round(max(0.0, min(1.0, total)), 4), contributions
