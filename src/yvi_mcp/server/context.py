@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
+from yvi_mcp.auth.manager import FixtureTokenManager, TokenManager
 from yvi_mcp.config import Settings, load_weights
 from yvi_mcp.errors import YviError
 from yvi_mcp.providers.api_provider import ApiYouTubeProvider
@@ -21,6 +22,7 @@ from yvi_mcp.providers.base import ApiCall, Clock, SystemClock, Transport, YouTu
 from yvi_mcp.quota.estimator import Estimate, estimate
 from yvi_mcp.quota.guard import QuotaGuard
 from yvi_mcp.quota.ledger import Ledger
+from yvi_mcp.transports.auth import AuthCheckingTransport
 from yvi_mcp.transports.live import LiveTransport
 from yvi_mcp.transports.quota import QuotaTrackingTransport
 
@@ -71,23 +73,34 @@ def fixture_transport(settings: Settings) -> Transport:
     return FixtureTransport(profile=settings.fixture_user)
 
 
+def build_token_manager(settings: Settings, clock: Clock) -> TokenManager | FixtureTokenManager:
+    """Real Google sign-in in live mode; the simulated YVI_FIXTURE_AUTH states in fixture mode (PK, Day 4)."""
+    if settings.mode == "fixture":
+        return FixtureTokenManager(settings)
+    return TokenManager(settings, clock=clock)
+
+
 def build_context(
     settings: Settings,
     clock: Clock | None = None,
     *,
     base_transport: Transport | None = None,
+    token_manager: Any = None,
 ) -> AppContext:
     """Assemble provider, transport chain, ledger, guard and estimator for ``settings.mode``.
 
-    ``base_transport`` replaces the live/fixture transport at the bottom of the chain (tests only).
+    ``base_transport`` replaces the live/fixture transport at the bottom of the chain and
+    ``token_manager`` the sign-in manager (tests only).
     """
     clock = clock or SystemClock()
     config = settings.quota_config()
     ledger = Ledger(settings, config, clock)
+    token_manager = token_manager or build_token_manager(settings, clock)
     if base_transport is None:
-        base_transport = (
-            fixture_transport(settings) if settings.mode == "fixture" else LiveTransport(settings)
-        )
+        if settings.mode == "fixture":
+            base_transport = AuthCheckingTransport(fixture_transport(settings), token_manager)
+        else:
+            base_transport = LiveTransport(settings, token_manager)
     chain = PassThroughCache(QuotaTrackingTransport(base_transport, ledger, config))
     return AppContext(
         settings=settings,
@@ -96,5 +109,6 @@ def build_context(
         ledger=ledger,
         guard=QuotaGuard(ledger, config, settings),
         estimator=partial(estimate, config=config),
+        token_manager=token_manager,
         weights=load_weights(),
     )
