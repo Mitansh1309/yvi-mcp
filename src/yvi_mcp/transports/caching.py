@@ -2,11 +2,12 @@
 
 Sits above ``QuotaTrackingTransport``. A GET whose response is cached is answered without touching YouTube or
 quota; the hit is still written to the ledger with cost 0 so ``get_quota_status`` can count it. POST calls are
-never cached. ``fresh=True`` on the current tool call skips the read, but the new response is still stored.
-Errors are never cached.
+never cached, and a successful POST (a playlist write) clears the cached personal data, so the user's own
+playlists are never shown stale after a change. ``fresh=True`` on the current tool call skips the read, but
+the new response is still stored. Errors are never cached.
 """
 
-# Owner: PK, Day 5
+# Owner: PK, Day 5 (write invalidation Day 6)
 
 from __future__ import annotations
 
@@ -29,7 +30,9 @@ class CachingTransport:
 
     def send(self, call: ApiCall) -> dict:
         if call.http_method.upper() != "GET":
-            return self.inner.send(call)
+            response = self.inner.send(call)
+            self.store.purge_user_data()  # the user's data just changed; drop every per-user copy
+            return response
         key = make_key(call.api_method, call.params, call.user_scoped)
         info = current_call.get()
         if not (info and info.fresh):

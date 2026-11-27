@@ -17,6 +17,8 @@ sources: ["https://developers.google.com/identity/protocols/oauth2/native-app"]
 - **Fixture mode:** `FixtureTokenManager` + `AuthCheckingTransport` simulate `YVI_FIXTURE_AUTH` = ok / none / expired / readonly, so every auth error path is tested offline.
 
 ## Key facts
+- **Incremental write scope (Day 6):** `ensure_write_scope(timeout_s=120)` returns at once if `youtube` is already granted. Otherwise it runs the consent in a worker thread (`yvi-consent`) with `include_granted_scopes`, waits at most `timeout_s`, and merges the newly granted scopes with the stored ones (Google may return only the new scope). No answer in time, a denial, or a consent without `youtube` all give `INSUFFICIENT_SCOPE` with the hint `Run: uv run yvi-mcp auth login --write`, and nothing is saved. A user who is not signed in at all gets `AUTH_REQUIRED` and no consent window.
+- In fixture mode `YVI_FIXTURE_AUTH=readonly` makes `ensure_write_scope` raise `INSUFFICIENT_SCOPE`, which is how the creator's scope path is tested offline.
 - `run_local_server` prints the login URL to stdout by default; inside the MCP server that would corrupt the protocol (IR-19), so the URL is printed only by the CLI.
 - After login the CLI makes one `channels.list mine=true` call (1 unit, in the ledger) to record whether the account has a channel (CON-6).
 

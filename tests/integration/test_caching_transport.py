@@ -126,3 +126,28 @@ def test_hits_are_attributed_to_the_current_tool_call(chain):
         current_call.reset(token)
     assert ledger.usage_for_call("c1") == {"units": 0, "search_calls": 0, "cache_hits": 1}
     assert ledger.usage() == {"units": 0, "search": 1}  # only the first request was charged
+
+
+@pytest.mark.req("FR-7.8", "NFR-SEC-6")
+def test_a_successful_write_clears_cached_personal_data(chain):
+    transport, recorder, store, _ = chain
+    mine = ApiCall("playlists.list", "GET", "/playlists", {"mine": "true"}, user_scoped=True)
+    public = ApiCall("videos.list", "GET", "/videos", {"id": "LA000000001"})
+    transport.send(mine)
+    transport.send(public)
+    assert store.count() == 2
+    insert = ApiCall("playlists.insert", "POST", "/playlists", {"part": "snippet"}, {"snippet": {}}, True)
+    transport.send(insert)
+    assert store.count() == 1  # only the public video is still cached
+    transport.send(mine)
+    assert [c.api_method for c in recorder.calls].count("playlists.list") == 2  # re-read after the write
+
+
+@pytest.mark.req("FR-7.8")
+def test_a_failed_write_keeps_the_cache(chain):
+    transport, recorder, store, _ = chain
+    transport.send(ApiCall("playlists.list", "GET", "/playlists", {"mine": "true"}, user_scoped=True))
+    recorder.fail = YviError(ErrorCode.CHANNEL_REQUIRED, "no channel", details={"http_status": 403})
+    with pytest.raises(YviError):
+        transport.send(ApiCall("playlists.insert", "POST", "/playlists", {}, {"snippet": {}}, True))
+    assert store.count() == 1

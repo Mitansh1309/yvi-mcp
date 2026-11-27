@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-11-19. Resolves TBD-6. To be updated after the Day 6 live check.
+Accepted, 2026-11-19. Resolves TBD-6. Updated 2026-11-27 with the Day 6 live check (TBD-6 closed).
 
 ## Context
 
@@ -18,7 +18,22 @@ but that order is not documented, so it cannot be relied on without checking.
 - Label every likes series with `timestamp_basis="video_published_at"`, so the user can see it is the video's
   publish date and not the date of the like. Subscriptions use `subscribed_at` and playlist items use `added_at`.
 - Do not infer like dates from list order in v1.0.
-- On Day 6, PK checks the list order live with the test account and records the result here.
+- On Day 6, PK checks the list order live with the test account and records the result here (see Live check).
+
+## Live check (Day 6, 2026-11-27)
+
+- **Method:** with the test account, newly liked videos were added one after another, then
+  `videos.list?myRating=like&maxResults=5` was called with the cache bypassed. Two calls in total, 2 units (one
+  earlier call ran before all likes were in place).
+- **Result:** the list came back **most recently liked first**. The video liked last (`dMH0bHeiRNg`) was first, the one
+  liked before it (`9bZkp7q19f0`) second, and all videos liked on earlier days followed. A third video chosen for the
+  check (`_OBlgSz8sSM`) was not returned, most likely because it is no longer available on YouTube, so it never
+  became a like.
+- **Caveats:** liking an already-liked video removes the like, so the check used only videos not liked before. The
+  order is observed, not documented by Google, and the response carries no like time.
+- **Outcome:** the decision above stands. Likes keep `publishedAt` as the time proxy with
+  `timestamp_basis="video_published_at"`; list order is reliable enough for "most recent likes" (the first N items),
+  but not for dating individual likes.
 
 ## Consequences
 

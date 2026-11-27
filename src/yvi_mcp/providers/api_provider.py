@@ -30,6 +30,7 @@ from yvi_mcp.parsing.durations import parse_iso8601_duration
 from yvi_mcp.providers.base import ApiCall, Transport
 
 BATCH = 50  # API maximum for id= lists and maxResults
+MAX_PAGES = 4  # hard guard on any paged read: at most 200 items (FR-3.1)
 
 PARTS = {
     "videos.list": "snippet,contentDetails,statistics,topicDetails,status",
@@ -168,6 +169,9 @@ class ApiYouTubeProvider:
     def __init__(self, transport: Transport, settings: Settings) -> None:
         self.transport = transport
         self.settings = settings
+        # Playlists seen in the user's own my_playlists() list. Their items are read with OAuth, because
+        # YouTube refuses an API-key (public) request for a private playlist, even the user's own.
+        self._own_playlist_ids: set[str] = set()
 
     # ---- plumbing
 
@@ -181,12 +185,13 @@ class ApiYouTubeProvider:
     def _pages(
         self, api_method: str, path: str, params: dict, max_items: int, *, user_scoped: bool = False
     ) -> Iterator[dict]:
-        """Yield items across pages, stopping at ``max_items`` (and never more pages than needed)."""
+        """Yield items across pages, stopping at ``max_items``, never more pages than needed, and never more
+        than ``MAX_PAGES`` pages whatever the caller asks for (FR-3.1)."""
         if max_items <= 0:
             return
         page_token: str | None = None
         produced = 0
-        for _ in range(math.ceil(max_items / BATCH)):
+        for _ in range(min(math.ceil(max_items / BATCH), MAX_PAGES)):
             page_params = {**params, "maxResults": min(BATCH, max_items - produced), "pageToken": page_token}
             data = self._send(api_method, path, page_params, user_scoped=user_scoped)
             for item in data.get("items") or []:
@@ -247,12 +252,18 @@ class ApiYouTubeProvider:
     # ---- playlists and subscriptions
 
     def playlist_items(self, playlist_id: str, max_items: int) -> list[PlaylistItem]:
-        items = self._pages("playlistItems.list", "/playlistItems", {"playlistId": playlist_id}, max_items)
+        """Items of a playlist. The user's own playlists (from ``my_playlists``) are read signed in, so
+        private ones work and the response is cached as personal data; any other playlist is a public read."""
+        own = playlist_id in self._own_playlist_ids
+        params = {"playlistId": playlist_id}
+        items = self._pages("playlistItems.list", "/playlistItems", params, max_items, user_scoped=own)
         return [playlist_item_from_json(item) for item in items]
 
     def my_playlists(self, max_items: int) -> list[Playlist]:
         items = self._pages("playlists.list", "/playlists", {"mine": "true"}, max_items, user_scoped=True)
-        return [playlist_from_json(item) for item in items]
+        playlists = [playlist_from_json(item) for item in items]
+        self._own_playlist_ids.update(p.id for p in playlists)
+        return playlists
 
     def my_subscriptions(self, max_items: int) -> list[Subscription]:
         params = {"mine": "true", "order": "relevance"}
