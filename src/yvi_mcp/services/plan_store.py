@@ -137,6 +137,13 @@ class PlanStore:
         plan = self._require(plan_id)
         self._used.add(plan.token)
 
+    def unmark_used(self, plan_id: str) -> None:
+        """Give the token back when nothing was written (CHANNEL_REQUIRED leaves the plan valid, FR-5.13)."""
+        self._used.discard(self._require(plan_id).token)
+
+    def is_used(self, plan_id: str) -> bool:
+        return self._require(plan_id).token in self._used
+
     def cancel(self, plan_id: str) -> None:
         self.set_state(plan_id, "cancelled")
 

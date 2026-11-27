@@ -165,8 +165,12 @@ def create(
         store.set_state(plan.id, "creating")
         try:
             playlist = ctx.provider.insert_playlist(final_title, description_for(ctx, plan), privacy_status)
-        except YviError:
-            store.set_state(plan.id, "failed")
+        except YviError as err:
+            if err.code is ErrorCode.CHANNEL_REQUIRED:  # FR-5.13: nothing written, the plan stays valid
+                store.set_state(plan.id, "planned")
+                store.unmark_used(plan.id)
+            else:
+                store.set_state(plan.id, "failed")
             raise
         plan.playlist_id = playlist.id
         present = set()

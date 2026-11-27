@@ -225,6 +225,15 @@ def test_budget_too_small_writes_nothing_and_keeps_the_token(make_ctx, monkeypat
     assert ctx.plan_store.validate(plan.plan_id, plan.confirmation_token).state == "planned"
 
 
+@pytest.mark.req("FR-5.13")
+def test_no_channel_leaves_the_plan_valid(make_ctx):
+    ctx = make_ctx(fixture_user="nochannel")
+    plan = _plan(ctx)
+    _refused(ctx, plan, ErrorCode.CHANNEL_REQUIRED, elicitation_confirmed=False)
+    assert ctx.plan_store.validate(plan.plan_id, plan.confirmation_token).state == "planned"
+    assert not ctx.plan_store.is_used(plan.plan_id)
+
+
 @pytest.mark.req("NFR-SAFE-1")
 def test_read_only_sign_in_is_refused_before_writing(make_ctx):
     ctx = make_ctx(fixture_auth="readonly")
