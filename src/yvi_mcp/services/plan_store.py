@@ -71,7 +71,7 @@ class Plan:
         return getattr(self.constraints, "title", None)
 
 
-def _same_token(given: str, expected: str) -> bool:
+def tokens_match(given: str, expected: str) -> bool:
     """Constant-time comparison of UTF-8 bytes (``compare_digest`` rejects non-ASCII ``str``)."""
     return secrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
 
@@ -118,7 +118,7 @@ class PlanStore:
         plan = self.get(plan_id)
         if plan is None:
             raise self._refuse("plan not found")
-        if not token or not _same_token(token, plan.token):
+        if not token or not tokens_match(token, plan.token):
             raise self._refuse("confirmation token does not match this plan")
         if token in self._used:
             raise self._refuse("confirmation token has already been used")
@@ -136,6 +136,13 @@ class PlanStore:
         """Spend the plan's token (called at the first write attempt, not if the quota pre-check fails)."""
         plan = self._require(plan_id)
         self._used.add(plan.token)
+
+    def unmark_used(self, plan_id: str) -> None:
+        """Give the token back when nothing was written (CHANNEL_REQUIRED leaves the plan valid, FR-5.13)."""
+        self._used.discard(self._require(plan_id).token)
+
+    def is_used(self, plan_id: str) -> bool:
+        return self._require(plan_id).token in self._used
 
     def cancel(self, plan_id: str) -> None:
         self.set_state(plan_id, "cancelled")
