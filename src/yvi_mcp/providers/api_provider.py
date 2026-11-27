@@ -30,6 +30,7 @@ from yvi_mcp.parsing.durations import parse_iso8601_duration
 from yvi_mcp.providers.base import ApiCall, Transport
 
 BATCH = 50  # API maximum for id= lists and maxResults
+MAX_PAGES = 4  # hard guard on any paged read: at most 200 items (FR-3.1)
 
 PARTS = {
     "videos.list": "snippet,contentDetails,statistics,topicDetails,status",
@@ -181,12 +182,13 @@ class ApiYouTubeProvider:
     def _pages(
         self, api_method: str, path: str, params: dict, max_items: int, *, user_scoped: bool = False
     ) -> Iterator[dict]:
-        """Yield items across pages, stopping at ``max_items`` (and never more pages than needed)."""
+        """Yield items across pages, stopping at ``max_items``, never more pages than needed, and never more
+        than ``MAX_PAGES`` pages whatever the caller asks for (FR-3.1)."""
         if max_items <= 0:
             return
         page_token: str | None = None
         produced = 0
-        for _ in range(math.ceil(max_items / BATCH)):
+        for _ in range(min(math.ceil(max_items / BATCH), MAX_PAGES)):
             page_params = {**params, "maxResults": min(BATCH, max_items - produced), "pageToken": page_token}
             data = self._send(api_method, path, page_params, user_scoped=user_scoped)
             for item in data.get("items") or []:
