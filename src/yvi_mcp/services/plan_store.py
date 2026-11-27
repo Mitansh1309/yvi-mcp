@@ -71,7 +71,7 @@ class Plan:
         return getattr(self.constraints, "title", None)
 
 
-def _same_token(given: str, expected: str) -> bool:
+def tokens_match(given: str, expected: str) -> bool:
     """Constant-time comparison of UTF-8 bytes (``compare_digest`` rejects non-ASCII ``str``)."""
     return secrets.compare_digest(given.encode("utf-8"), expected.encode("utf-8"))
 
@@ -118,7 +118,7 @@ class PlanStore:
         plan = self.get(plan_id)
         if plan is None:
             raise self._refuse("plan not found")
-        if not token or not _same_token(token, plan.token):
+        if not token or not tokens_match(token, plan.token):
             raise self._refuse("confirmation token does not match this plan")
         if token in self._used:
             raise self._refuse("confirmation token has already been used")
