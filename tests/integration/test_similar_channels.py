@@ -77,7 +77,7 @@ def test_supported_channel_references_and_search_budget(settings_fixture, ref, c
 
 
 @pytest.mark.req("FR-2.5", "FR-2.6")
-def test_subscriber_counts_do_not_affect_ranking_and_hidden_counts_are_omitted(settings_fixture):
+def test_subscriber_counts_do_not_affect_ranking_and_hidden_counts_are_omitted(settings_fixture, tmp_path):
     corpus = _corpus()
     unrelated = corpus["channels"][PASTA]
     unrelated["brandingSettings"]["channel"]["keywords"] += " linear algebra basis"
@@ -90,8 +90,10 @@ def test_subscriber_counts_do_not_affect_ranking_and_hidden_counts_are_omitted(s
     hidden_id = f"UCLA{2:020d}"
     hidden = corpus["channels"][hidden_id]
     hidden["statistics"].update(hiddenSubscriberCount=True, subscriberCount="12345")
+    # A separate data dir, so the second run is not served the first run's cached responses (FR-7.8).
+    fresh_settings = settings_fixture.model_copy(update={"data_dir": tmp_path / "changed"})
     changed = find_similar_channels(
-        _context(settings_fixture, transport=RecordingFixture(corpus)), "@la_channel1"
+        _context(fresh_settings, transport=RecordingFixture(corpus)), "@la_channel1"
     )
     assert [(item.channel.id, item.score) for item in changed.items] == [
         (item.channel.id, item.score) for item in baseline.items
