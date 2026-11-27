@@ -23,6 +23,7 @@ from yvi_mcp.server.schemas import (
     QuotaStatus,
     ResolveResult,
     SearchResult,
+    SimilarChannelsResult,
     SimilarVideosResult,
     VideoDetailsResult,
 )
@@ -30,6 +31,7 @@ from yvi_mcp.services import (
     lookup,
     playlist_planner,
     quota_status,
+    similar_channels,
     similar_videos,
 )
 
@@ -88,6 +90,13 @@ def _similar_summary(r: SimilarVideosResult) -> SimilarVideosResult:
 
 def _auth_summary(r: AuthStatus) -> AuthStatus:
     r.summary = fmt.auth_table(r)
+    return r
+
+
+def _channels_summary(r: SimilarChannelsResult) -> SimilarChannelsResult:
+    seed = r.seed
+    heading = f"Channels similar to **{fmt.escape_cell(seed.title)}** ([channel]({seed.url})):"
+    r.summary = fmt.with_attribution(heading, fmt.channel_table(r.items), fmt.warning_lines(r.warnings))
     return r
 
 
@@ -275,6 +284,29 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
     )
     def auth_status() -> AuthStatus:
         return run_tool(ctx, "auth_status", {}, lambda: _auth_summary(ctx.token_manager.status()))
+
+    @mcp.tool(
+        name="find_similar_channels",
+        description=(
+            "Find YouTube channels similar to a given channel, by topics, upload keywords, categories and "
+            "typical video length (never by subscriber count). Each result says why it matched. "
+            "Costs up to 3 search calls and 60 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def find_similar_channels(
+        channel_ref: Annotated[str, Field(max_length=500, description="Channel URL, @handle or channel ID")],
+        max_results: Annotated[int, Field(ge=1, le=25)] = 10,
+    ) -> SimilarChannelsResult:
+        params = {"channel_ref": channel_ref, "max_results": max_results}
+        return run_tool(
+            ctx,
+            "find_similar_channels",
+            params,
+            lambda: _channels_summary(
+                similar_channels.find_similar_channels(ctx, channel_ref, max_results=max_results)
+            ),
+        )
 
     @mcp.tool(
         name="plan_playlist",
