@@ -29,6 +29,7 @@ _SEARCH_LIMIT = 50
 _UPLOAD_CHANNELS = 5
 _UPLOAD_LIMIT = 10
 _PER_CHANNEL = 2
+_MIN_PROFILE_ITEMS = 5
 _RECOVERABLE_PROFILE_ERRORS = {
     ErrorCode.NOT_FOUND,
     ErrorCode.UNAVAILABLE,
@@ -235,15 +236,15 @@ def _diversify(scored: list[_ScoredVideo], max_results: int) -> list[_ScoredVide
 
     category_count = sum(item.video.category_id in categories for item in selected)
     threshold = 0.5 * selected[0].score
-    for item in scored:
-        video = item.video
-        if item.score < threshold:
-            break
-        if not video.category_id or video.category_id in categories:
+    for index in range(len(selected) - 1, 0, -1):
+        removed = selected[index].video
+        if category_count == 1 and removed.category_id in categories:
             continue
-        for index in range(len(selected) - 1, 0, -1):
-            removed = selected[index].video
-            if category_count == 1 and removed.category_id in categories:
+        for item in scored:
+            video = item.video
+            if item.score < threshold:
+                break
+            if not video.category_id or video.category_id in categories:
                 continue
             remaining = channels[video.channel_id] - int(removed.channel_id == video.channel_id)
             if remaining < _PER_CHANNEL:
@@ -347,6 +348,13 @@ def recommend_videos(
     language_code = _language_code(language)
     ctx.token_manager.access_token("read")
     profile = _load_profile(ctx, sources)
+    if len(profile.signals) < _MIN_PROFILE_ITEMS:
+        return RecommendationsResult(
+            cold_start=True,
+            profile_counts=profile.counts,
+            summary="Add more activity on YouTube or try search_videos with a topic to get started.",
+            warnings=profile.warnings,
+        )
     ids = _candidate_ids(ctx, profile, (topic_focus or "").strip(), language_code)
     max_seconds = None if max_duration_minutes is None else max_duration_minutes * 60
     candidates = (
