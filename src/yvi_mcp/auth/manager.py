@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import UTC, datetime
 from typing import Any
 
@@ -45,12 +47,9 @@ def _expired() -> YviError:
     return YviError(ErrorCode.AUTH_REQUIRED, EXPIRED_MESSAGE, hint=LOGIN_HINT)
 
 
-def _missing_write() -> YviError:
-    return YviError(
-        ErrorCode.INSUFFICIENT_SCOPE,
-        "Creating playlists needs permission to manage your YouTube account.",
-        hint=WRITE_HINT,
-    )
+def _missing_write(reason: str = "") -> YviError:
+    message = "Creating playlists needs permission to manage your YouTube account."
+    return YviError(ErrorCode.INSUFFICIENT_SCOPE, f"{message} {reason}".strip(), hint=WRITE_HINT)
 
 
 def _parse_expiry(value: str | None) -> datetime | None:
@@ -153,11 +152,13 @@ class TokenManager:
 
     # ---- writes
 
-    def _save(self, creds, previous: dict | None = None) -> dict:
+    def _save(self, creds, previous: dict | None = None, *, merge_scopes: bool = False) -> dict:
         raw = json.loads(creds.to_json())
         data = {k: raw[k] for k in _TOKEN_FIELDS if raw.get(k) is not None}
         if previous and "has_channel" in previous:
             data["has_channel"] = previous["has_channel"]
+        if merge_scopes and previous:  # incremental consent keeps what was granted before (FR-6.2)
+            data["scopes"] = sorted(set(previous.get("scopes") or []) | set(data.get("scopes") or []))
         self.store.save(data)
         return data
 
@@ -175,19 +176,33 @@ class TokenManager:
             self.store.save(data)
 
     def ensure_write_scope(self, timeout_s: int = 120) -> None:
-        """Ask for the write scope the first time a confirmed creation needs it (FR-6.2, incremental)."""
+        """Ask for the write scope the first time a confirmed creation needs it (FR-6.2, incremental).
+
+        Consent runs in a worker thread and is abandoned after ``timeout_s``. On success the newly granted
+        scopes are merged with the existing ones and saved. Timeout, denial or a consent that comes back
+        without the write scope all raise ``INSUFFICIENT_SCOPE`` with the ``auth login --write`` hint.
+        """
         data = self._data()
-        if data and SCOPE_WRITE in (data.get("scopes") or []):
+        if data is None:
+            raise _not_signed_in()
+        if SCOPE_WRITE in (data.get("scopes") or []):
             return
+        pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="yvi-consent")
+        future = pool.submit(
+            self._consent, self.settings.client_secrets, [SCOPE_READ, SCOPE_WRITE], timeout_s, show_url=False
+        )
         try:
-            creds = self._consent(
-                self.settings.client_secrets, [SCOPE_READ, SCOPE_WRITE], timeout_s, show_url=False
-            )
+            creds = future.result(timeout=timeout_s)
+        except FutureTimeout:
+            raise _missing_write(f"No answer from the Google sign-in page within {timeout_s} s.") from None
         except YviError:
-            raise _missing_write() from None
-        saved = self._save(creds, data)
-        if SCOPE_WRITE not in (saved.get("scopes") or []):
-            raise _missing_write()
+            raise _missing_write("Permission was not granted.") from None
+        finally:
+            pool.shutdown(wait=False, cancel_futures=True)
+        granted = set(json.loads(creds.to_json()).get("scopes") or [])
+        if SCOPE_WRITE not in granted:
+            raise _missing_write("Permission was not granted.")
+        self._save(creds, data, merge_scopes=True)
 
     def logout(self, purge: Callable[[], Any] | None = None) -> dict:
         """Revoke at Google, delete locally, purge per-user cache (FR-6.5, NFR-SEC-6)."""
