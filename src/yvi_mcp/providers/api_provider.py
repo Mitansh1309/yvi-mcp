@@ -169,6 +169,9 @@ class ApiYouTubeProvider:
     def __init__(self, transport: Transport, settings: Settings) -> None:
         self.transport = transport
         self.settings = settings
+        # Playlists seen in the user's own my_playlists() list. Their items are read with OAuth, because
+        # YouTube refuses an API-key (public) request for a private playlist, even the user's own.
+        self._own_playlist_ids: set[str] = set()
 
     # ---- plumbing
 
@@ -249,12 +252,18 @@ class ApiYouTubeProvider:
     # ---- playlists and subscriptions
 
     def playlist_items(self, playlist_id: str, max_items: int) -> list[PlaylistItem]:
-        items = self._pages("playlistItems.list", "/playlistItems", {"playlistId": playlist_id}, max_items)
+        """Items of a playlist. The user's own playlists (from ``my_playlists``) are read signed in, so
+        private ones work and the response is cached as personal data; any other playlist is a public read."""
+        own = playlist_id in self._own_playlist_ids
+        params = {"playlistId": playlist_id}
+        items = self._pages("playlistItems.list", "/playlistItems", params, max_items, user_scoped=own)
         return [playlist_item_from_json(item) for item in items]
 
     def my_playlists(self, max_items: int) -> list[Playlist]:
         items = self._pages("playlists.list", "/playlists", {"mine": "true"}, max_items, user_scoped=True)
-        return [playlist_from_json(item) for item in items]
+        playlists = [playlist_from_json(item) for item in items]
+        self._own_playlist_ids.update(p.id for p in playlists)
+        return playlists
 
     def my_subscriptions(self, max_items: int) -> list[Subscription]:
         params = {"mine": "true", "order": "relevance"}

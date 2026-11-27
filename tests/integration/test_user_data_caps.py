@@ -133,3 +133,17 @@ def test_negative_count_is_invalid(tmp_path):
     with pytest.raises(YviError) as raised:
         me.my_liked(_ctx(tmp_path, Recording()), -1)
     assert raised.value.code is ErrorCode.INVALID_INPUT
+
+
+@pytest.mark.req("FR-3.1", "NFR-SEC-6")
+def test_own_playlists_items_are_read_signed_in_and_others_publicly(tmp_path):
+    transport = Recording()
+    ctx = _ctx(tmp_path, transport)
+    own = me.my_playlists(ctx)[0].id  # a private playlist of the fixture user
+    assert ctx.provider.playlist_items(own, 50)
+    ctx.provider.playlist_items("UULA00000000000000000001", 10)  # a channel's public uploads
+    reads = {c.params["playlistId"]: c for c in transport.calls if c.api_method == "playlistItems.list"}
+    assert reads[own].user_scoped is True  # an API-key request would be refused for a private playlist
+    assert reads["UULA00000000000000000001"].user_scoped is False
+    # Cached as personal data, so it lives 15 minutes and auth logout purges it.
+    assert ctx.cache.purge_user_data() >= 2  # the playlists list and this playlist's items
