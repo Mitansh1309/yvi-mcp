@@ -5,7 +5,7 @@ runs its service through ``runner.run_tool`` (quota estimate and guard, call con
 returns a ``server.schemas`` model whose ``summary`` is built here with ``server.formatting``.
 """
 
-# Owner: MS, Day 2 (lookup and quota tools Day 4; find_similar_videos and auth_status Day 5)
+# Owner: MS, Day 2 (lookup/quota tools Day 4; similar videos, auth status Day 5; playlist tools Day 6)
 
 from typing import Annotated, Literal
 
@@ -19,13 +19,19 @@ from yvi_mcp.server.runner import run_tool
 from yvi_mcp.server.schemas import (
     AuthStatus,
     ChannelDetailsResult,
+    PlanResult,
     QuotaStatus,
     ResolveResult,
     SearchResult,
     SimilarVideosResult,
     VideoDetailsResult,
 )
-from yvi_mcp.services import lookup, quota_status, similar_videos
+from yvi_mcp.services import (
+    lookup,
+    playlist_planner,
+    quota_status,
+    similar_videos,
+)
 
 # IR-8: every tool except create_playlist is read-only, non-destructive, idempotent, open-world.
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
@@ -82,6 +88,11 @@ def _similar_summary(r: SimilarVideosResult) -> SimilarVideosResult:
 
 def _auth_summary(r: AuthStatus) -> AuthStatus:
     r.summary = fmt.auth_table(r)
+    return r
+
+
+def _plan_summary(r: PlanResult) -> PlanResult:
+    r.summary = fmt.plan_summary(r)
     return r
 
 
@@ -264,3 +275,63 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
     )
     def auth_status() -> AuthStatus:
         return run_tool(ctx, "auth_status", {}, lambda: _auth_summary(ctx.token_manager.status()))
+
+    @mcp.tool(
+        name="plan_playlist",
+        description=(
+            "Plan a YouTube playlist from a plain-language request (e.g. '2 hours of linear algebra, "
+            "no video over 20 minutes, in English') or structured fields, and return a checked preview "
+            "with a confirmation token. Nothing is created. Show the preview to the user and wait for an "
+            "explicit yes. Costs up to 5 search calls and 20 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def plan_playlist(
+        request: Annotated[
+            str | None, Field(max_length=1000, description="The request in the user's own words")
+        ] = None,
+        topic: Annotated[str | None, Field(max_length=200, description="What the videos are about")] = None,
+        total_duration_minutes: Annotated[
+            float | None, Field(ge=5, le=600, description="Target total length in minutes")
+        ] = None,
+        max_video_minutes: Annotated[float | None, Field(gt=0, le=1440)] = None,
+        min_video_minutes: Annotated[float | None, Field(ge=0, le=1440)] = None,
+        language: Annotated[
+            str | None, Field(max_length=30, description="Language name or 2-letter code, e.g. Hindi or hi")
+        ] = None,
+        max_videos: Annotated[
+            int | None, Field(ge=1, le=50, description="At most this many (default 50)")
+        ] = None,
+        tolerance_percent: Annotated[
+            float | None, Field(ge=0, le=50, description="Allowed deviation from the total (default 10)")
+        ] = None,
+        allow_unknown_language: Annotated[
+            bool | None, Field(description="Allow videos whose language is unknown (default false)")
+        ] = None,
+        title: Annotated[str | None, Field(max_length=150, description="Playlist title")] = None,
+        seed_video_id: Annotated[
+            str | None, Field(max_length=20, description="A video the playlist should be like (left out)")
+        ] = None,
+    ) -> PlanResult:
+        given = {
+            "topic": topic,
+            "total_duration_minutes": total_duration_minutes,
+            "max_video_minutes": max_video_minutes,
+            "min_video_minutes": min_video_minutes,
+            "language": language,
+            "max_videos": max_videos,
+            "tolerance_percent": tolerance_percent,
+            "allow_unknown_language": allow_unknown_language,
+            "title": title,
+            "seed_video_id": seed_video_id,
+        }
+        structured = {
+            k: v for k, v in given.items() if v is not None
+        }  # unset fields fall back to the request
+        params = {"request": request, **structured}
+        return run_tool(
+            ctx,
+            "plan_playlist",
+            params,
+            lambda: _plan_summary(playlist_planner.plan_playlist(ctx, request, **structured)),
+        )
