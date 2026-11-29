@@ -6,12 +6,15 @@
 - Retries ``backendError``, HTTP 5xx, 429 and rate limits up to 3 times (0.5 s x 2^n + up to 0.25 s jitter).
   ``quotaExceeded`` is never retried.
 - Errors never include the URL, query string or headers, so the key and token cannot leak.
+- httpx logs every request URL (with ``key=``) at INFO, and the MCP SDK sends root logs to stderr, which
+  clients save to files. ``redact_http_logs`` masks secrets on the HTTP libraries' own loggers (NFR-SEC-1).
 """
 
 # Owner: PK, Day 3
 
 from __future__ import annotations
 
+import logging
 import random
 import time
 from collections.abc import Callable
@@ -21,12 +24,25 @@ import httpx
 
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
+from yvi_mcp.logging_setup import RedactFilter
 from yvi_mcp.providers.base import ApiCall
 from yvi_mcp.providers.errors import map_api_error, network_error
 
 BASE_URL = "https://www.googleapis.com/youtube/v3"
 MAX_RETRIES = 3
 RETRY_REASONS = {"backendError", "rateLimitExceeded", "userRateLimitExceeded"}
+HTTP_LOGGERS = ("httpx", "httpcore", "urllib3")  # urllib3: google-auth's token refresh uses requests
+
+
+def redact_http_logs() -> None:
+    """Mask API keys and tokens in log records of the HTTP libraries, whichever handler later prints them."""
+    for name in HTTP_LOGGERS:
+        logger = logging.getLogger(name)
+        if not any(isinstance(f, RedactFilter) for f in logger.filters):
+            logger.addFilter(RedactFilter())
+
+
+redact_http_logs()
 
 
 class Credentials(Protocol):
