@@ -481,8 +481,9 @@ class ToolResult(BaseModel):
 - **Queries.** q1 = seed top terms 1–3; q2 = terms 4–6; q3 = the first 8 tokens of the seed title.
 - **Candidate pool.** Each query is one `search.list` with `maxResults=50`. Add the seed channel's 10 most recent
   uploads (via the `UU…` uploads playlist). The pool is ≤160 videos; enrich them with `videos.list` in batches of 50.
-- **Score.** `S = 0.55·text_cos + 0.15·category_match + 0.15·topic_jaccard + 0.10·duration_sim + 0.05·language_match`,
-  rounded to 4 dp.
+- **Score.** The weighted sum of text cosine, category match, topic Jaccard, duration similarity, and language
+  match is rounded to 4 dp. The initial weights were 0.55, 0.15, 0.15, 0.10, and 0.05 respectively. The Day 8
+  calibrated weights are in `weights.toml` and ADR-0004.
   - `duration_sim = max(0, 1 − |ln(d_c/d_s)| / ln 10)`, or 0 if either duration is unknown.
   - `language_match` is 1 if both languages are known and equal, 0.5 if either is unknown, otherwise 0.
   - `topic_jaccard` is 0 when both topic sets are empty.

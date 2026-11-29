@@ -16,6 +16,14 @@ from yvi_mcp.services.similarity import (
     topic_jaccard,
 )
 
+_VIDEO_WEIGHTS = {
+    "text_cos": 0.55,
+    "category_match": 0.15,
+    "topic_jaccard": 0.15,
+    "duration_sim": 0.10,
+    "language_match": 0.05,
+}
+
 
 def _video(**overrides):
     fields = {
@@ -64,11 +72,11 @@ def test_topic_similarity_uses_distinct_categories_and_empty_is_zero():
 
 
 @pytest.mark.req("FR-1.3")
-def test_default_weights_sum_to_one_and_score_is_rounded_to_four_places():
+def test_scoring_uses_weights_and_rounds_to_four_places():
     seed = _video()
     candidate = _video(duration_s=60, default_language=None, topic_categories=["algebra", "statistics"])
-    weights = load_weights()["video"]
-    assert sum(weights.values()) == pytest.approx(1.0)
+    weights = _VIDEO_WEIGHTS
+    assert sum(load_weights()["video"].values()) == pytest.approx(1.0)
 
     component = 0.123456
     seed_vec = {"matrix": 1.0}
@@ -107,7 +115,7 @@ def test_shared_terms_use_weight_product_and_alphabetic_tie_break():
 @pytest.mark.req("FR-1.6", "NFR-QUAL-8")
 def test_reasons_explain_the_strongest_three_weighted_features():
     seed = _video()
-    weights = load_weights()["video"]
+    weights = _VIDEO_WEIGHTS
     vector = {"matrix": 1.0}
     _, contributions = score_video(vector, vector, seed, seed, weights)
     assert reasons_for_video(vector, vector, seed, seed, contributions, "Education") == [
@@ -121,7 +129,7 @@ def test_reasons_explain_the_strongest_three_weighted_features():
 def test_reasons_cover_duration_language_missing_category_label_and_no_overlap():
     seed = _video(topic_categories=[])
     matches = _video(topic_categories=[])
-    weights = load_weights()["video"]
+    weights = _VIDEO_WEIGHTS
     _, contributions = score_video({}, {}, seed, matches, weights)
     assert reasons_for_video({}, {}, seed, matches, contributions) == [
         "same category",
