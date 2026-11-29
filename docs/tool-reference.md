@@ -256,7 +256,7 @@ Plan a YouTube playlist from a plain-language request (e.g. '2 hours of linear a
 
 | Name | Type | Default | Range | Description |
 |---|---|---|---|---|
-| `request` | str \| None | `null` | 0–1000 chars | The request in the user's own words |
+| `request` | str \| None | `null` | 0–500 chars | The request in the user's own words |
 | `topic` | str \| None | `null` | 0–200 chars | What the videos are about |
 | `total_duration_minutes` | float \| None | `null` | 5 ≤ x ≤ 600 | Target total length in minutes |
 | `max_video_minutes` | float \| None | `null` | 0 < x ≤ 1440 |  |

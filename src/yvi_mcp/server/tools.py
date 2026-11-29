@@ -59,6 +59,7 @@ DESTRUCTIVE = ToolAnnotations(
 )
 
 Fresh = Annotated[bool, Field(description="Skip the cache and fetch from YouTube again (costs quota).")]
+Ref = Annotated[str, Field(max_length=500)]  # NFR-SEC-3: free text is at most 500 characters
 Source = Literal["likes", "subscriptions", "playlists"]
 SOURCES: list[Source] = ["likes", "subscriptions", "playlists"]
 IsoDate = Annotated[str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")]
@@ -220,7 +221,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
         annotations=READ_ONLY,
     )
     def get_video_details(
-        refs: Annotated[list[str], Field(min_length=1, max_length=50, description="Video URLs or IDs")],
+        refs: Annotated[list[Ref], Field(min_length=1, max_length=50, description="Video URLs or IDs")],
         description_chars: Annotated[
             int, Field(ge=0, le=5000, description="Description length to return")
         ] = 1000,
@@ -328,7 +329,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
             str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")
         ] = None,
         exclude_channel_ids: Annotated[
-            list[str], Field(max_length=50, description="Channel IDs to leave out")
+            list[Ref], Field(max_length=50, description="Channel IDs to leave out")
         ] = [],  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
         same_channel_allowed: Annotated[
             bool, Field(description="Allow results from the seed video's own channel")
@@ -507,7 +508,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
     )
     def plan_playlist(
         request: Annotated[
-            str | None, Field(max_length=1000, description="The request in the user's own words")
+            str | None, Field(max_length=500, description="The request in the user's own words")
         ] = None,
         topic: Annotated[str | None, Field(max_length=200, description="What the videos are about")] = None,
         total_duration_minutes: Annotated[
