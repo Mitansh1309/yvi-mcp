@@ -31,6 +31,7 @@ sources: []
 - [[youtube-api-methods]]
 - [[youtube-quota-model]]
 - [[oauth-testing-mode]]
+- [[live-test-policy]]
 
 ### Similarity
 
