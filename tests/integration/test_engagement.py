@@ -8,6 +8,7 @@ from statistics import mean, median
 
 import pytest
 
+from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.providers.base import FixedClock
 from yvi_mcp.server.context import build_context
@@ -281,3 +282,23 @@ def test_full_source_and_batch_caps_stay_within_50_units(settings_fixture):
     batches = [call.params["id"].split(",") for call in transport.calls if "id" in call.params]
     assert len(batches) == 20 and all(len(batch) == 50 for batch in batches)
     assert ctx.ledger.usage() == {"search": 0, "units": 50}
+
+
+@pytest.mark.req("CON-9", "NFR-PERF-3", "NFR-PERF-6")
+def test_big_profile_selected_by_env_supplies_1000_video_observations(settings_fixture, monkeypatch):
+    monkeypatch.setenv("YVI_FIXTURE_USER", "big")
+    settings = Settings(_env_file=None, mode="fixture", data_dir=settings_fixture.data_dir / "big")
+    ctx = _context(settings)
+    result = analyse_engagement(ctx)
+
+    assert result.sample_sizes == {
+        "likes": 200,
+        "subscriptions": 0,
+        "playlists": 16,
+        "playlist_items": 800,
+        "videos_with_metadata": 1000,
+    }
+    assert sum(result.duration.histogram.values) == 1000
+    assert "video_metadata" not in result.caps_applied
+    assert ctx.ledger.usage() == {"search": 0, "units": 43}
+    assert _context(settings_fixture).provider.videos(["BG000000001"]) == []

@@ -152,7 +152,6 @@ def test_playlist_items_are_ordered_api_resources(corpus):
 
 @pytest.mark.req("CON-9", "NFR-SEC-5")
 def test_default_empty_and_nochannel_profiles(corpus):
-    assert set(corpus["me"]) == {"default", "empty", "nochannel"}
     default = corpus["me"]["default"]
     assert default["channel_id"] == "UCMEDEFAULT0000000000000"
     assert Channel(id=default["channel_id"], title="Fixture Learner").id in corpus["channels"]
@@ -181,6 +180,31 @@ def test_default_empty_and_nochannel_profiles(corpus):
         assert all(
             corpus["me"][key][field] == [] for field in ("liked_video_ids", "subscriptions", "playlist_ids")
         )
+
+
+@pytest.mark.req("CON-9", "NFR-SEC-5", "NFR-PERF-3")
+def test_large_profile_resources_cover_distinct_engagement_observations(corpus):
+    assert set(corpus["me"]) == {"default", "empty", "nochannel", "big"}
+    profile = corpus["me"]["big"]
+    resources = profile["resources"]
+    liked = profile["liked_video_ids"]
+    assert len(liked) == len(set(liked)) == 1000
+    assert set(liked) == resources["videos"].keys()
+    assert all(re.fullmatch(VIDEO_ID_RE, video_id) for video_id in liked)
+    assert set(liked).isdisjoint(corpus["videos"])
+    assert profile["channel_id"] in corpus["channels"]
+    assert len(profile["playlist_ids"]) == 16
+    assert set(profile["playlist_ids"]) == resources["playlists"].keys() == resources["playlist_items"].keys()
+    assert resources["playlists"].keys().isdisjoint(corpus["playlists"])
+    saved = []
+    for playlist_id in profile["playlist_ids"]:
+        playlist = resources["playlists"][playlist_id]
+        items = resources["playlist_items"][playlist_id]
+        assert len(items) == playlist["contentDetails"]["itemCount"] == 50
+        assert playlist["status"]["privacyStatus"] == "private"
+        assert playlist["snippet"]["channelId"] == profile["channel_id"]
+        saved.extend(item["contentDetails"]["videoId"] for item in items)
+    assert saved == liked[200:]
 
 
 @pytest.mark.req("CON-9", "NFR-SEC-5")

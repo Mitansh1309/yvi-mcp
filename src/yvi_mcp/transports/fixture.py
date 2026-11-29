@@ -199,15 +199,16 @@ class FixtureTransport:
             corpus = json.loads(files("yvi_mcp").joinpath("data", "corpus.json").read_text(encoding="utf-8"))
         else:
             corpus = deepcopy(corpus)
-        self._videos = corpus.get("videos", {})
-        self._channels = corpus.get("channels", {})
-        self._categories = corpus.get("categories", {})
-        self._playlists = corpus.get("playlists", {})
-        self._playlist_items = corpus.get("playlist_items", {})
         profiles = corpus.get("me", {})
         if profile not in profiles and profile not in {"default", "empty", "nochannel"}:
             raise ValueError("Unknown fixture profile")
         self._profile = profiles.get(profile, {})
+        resources = self._profile.get("resources", {})
+        self._videos = corpus.get("videos", {}) | resources.get("videos", {})
+        self._channels = corpus.get("channels", {})
+        self._categories = corpus.get("categories", {})
+        self._playlists = corpus.get("playlists", {}) | resources.get("playlists", {})
+        self._playlist_items = corpus.get("playlist_items", {}) | resources.get("playlist_items", {})
         self._playlist_numbers = count(1)
         self._item_numbers = count(1)
         self._item_ids = {item["id"] for items in self._playlist_items.values() for item in items}

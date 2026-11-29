@@ -92,7 +92,7 @@ class Settings(BaseSettings):
     region: str = "IN"
     plan_ttl_minutes: int = Field(default=15, ge=1, le=1440)
     fail: str | None = None
-    fixture_user: Literal["default", "empty", "nochannel"] = "default"
+    fixture_user: Literal["default", "empty", "nochannel", "big"] = "default"
     fixture_auth: Literal["ok", "none", "expired", "readonly"] = "ok"
     live_video_id: str = "dQw4w9WgXcQ"
 
