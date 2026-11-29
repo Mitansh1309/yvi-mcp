@@ -40,6 +40,7 @@ from yvi_mcp.services import (
     similar_channels,
     similar_videos,
 )
+from yvi_mcp.services.plan_store import tokens_match
 
 # IR-8: every tool except create_playlist is read-only, non-destructive, idempotent, open-world.
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, idempotentHint=True, openWorldHint=True)
@@ -474,7 +475,13 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
                 "title": form.title.strip() or title,
             }
 
-        params = {"plan_id": plan_id, "items": len(plan.items)}
+        # FR-5.12: a retry of a finished plan only replays its stored result, so it must not need quota.
+        replay = (
+            plan.result is not None
+            and bool(confirmation_token)
+            and tokens_match(confirmation_token, plan.token)
+        )
+        params = {"plan_id": plan_id, "items": 0 if replay else len(plan.items), "replay": replay}
 
         def run() -> CreateResult:
             return run_tool(

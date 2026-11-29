@@ -153,3 +153,18 @@ def test_confirmed_plan_still_validates(store):
     plan_id, token = store.create(_plan("AAAAAAAAAA1"))
     store.set_state(plan_id, "confirmed")
     assert store.validate(plan_id, token).state == "confirmed"
+
+
+@pytest.mark.req("FR-5.12")
+def test_exclusive_lets_one_caller_in_at_a_time(store):
+    plan_id, _ = store.create(_plan("AAAAAAAAAA1", "AAAAAAAAAA2"))
+    with store.exclusive(plan_id):
+        with pytest.raises(YviError) as err, store.exclusive(plan_id):
+            pass
+        assert err.value.code is ErrorCode.CONFIRMATION_REQUIRED
+        assert "already being created" in err.value.message
+        assert "same confirmation_token" in err.value.hint
+    with pytest.raises(RuntimeError), store.exclusive(plan_id):  # released even when the body fails
+        raise RuntimeError("boom")
+    with store.exclusive(plan_id):
+        pass

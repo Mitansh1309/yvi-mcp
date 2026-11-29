@@ -12,7 +12,10 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import threading
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any, Literal
@@ -91,6 +94,8 @@ class PlanStore:
         self._plans: dict[str, Plan] = {}
         self._used: set[str] = set()
         self._results: dict[str, Any] = {}
+        self._lock = threading.Lock()
+        self._active: set[str] = set()
 
     def create(self, plan: Plan) -> tuple[str, str]:
         """Store ``plan`` as ``planned`` and return ``(plan_id, token)``."""
@@ -131,6 +136,28 @@ class PlanStore:
         if plan_hash(plan.video_ids, plan.title) != plan.hash:
             raise self._refuse("plan changed after the token was issued")
         return plan
+
+    @contextmanager
+    def exclusive(self, plan_id: str) -> Iterator[None]:
+        """Let one ``create_playlist`` call at a time work on ``plan_id`` (FR-5.12).
+
+        Tool calls run in worker threads, so two calls with the same token could both pass ``validate``
+        before either spends the token, and both write a playlist. The second call is refused at once
+        instead of waiting: its retry then replays the first call's stored result.
+        """
+        with self._lock:
+            if plan_id in self._active:
+                raise YviError(
+                    ErrorCode.CONFIRMATION_REQUIRED,
+                    "this plan is already being created by another call",
+                    hint="wait, then retry with the same confirmation_token to get the result",
+                )
+            self._active.add(plan_id)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._active.discard(plan_id)
 
     def mark_used(self, plan_id: str) -> None:
         """Spend the plan's token (called at the first write attempt, not if the quota pre-check fails)."""

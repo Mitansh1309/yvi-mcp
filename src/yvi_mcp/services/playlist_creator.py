@@ -2,7 +2,8 @@
 
 ``create`` turns a confirmed plan into a YouTube playlist (FR-5.8, FR-5.10 to FR-5.13):
 
-1. Validate the confirmation (token, or in-client elicitation), or replay a stored result for a used token.
+1. Take the plan's exclusive section, so only one call at a time can write it, then validate the
+   confirmation (token, or in-client elicitation), or replay a stored result for a used token.
 2. Quota pre-check for ``50 + 50·n`` units before anything is written; on failure the plan stays valid.
 3. Make sure the sign-in has the write scope.
 4. Mark the token used, insert a playlist (private by default) and its items in plan order. An item that fails
@@ -147,9 +148,14 @@ def create(
     title: str | None = None,
 ) -> CreateResult:
     """Create the playlist for a confirmed plan. See the module docstring for the steps."""
-    plan, replay = _check_confirmation(ctx, plan_id, confirmation_token, elicitation_confirmed)
-    if replay is not None:
-        return replay
+    with ctx.plan_store.exclusive(plan_id):  # FR-5.12: overlapping calls cannot both write
+        plan, replay = _check_confirmation(ctx, plan_id, confirmation_token, elicitation_confirmed)
+        if replay is not None:
+            return replay
+        return _write(ctx, plan, privacy_status=privacy_status, title=title)
+
+
+def _write(ctx: AppContext, plan: Plan, *, privacy_status: Privacy, title: str | None) -> CreateResult:
     store = ctx.plan_store
     resuming = plan.playlist_id is not None
 

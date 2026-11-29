@@ -195,3 +195,28 @@ async def test_same_token_twice_replays(tmp_path):
         )
         assert second.idempotent_replay is True and second.playlist_id == first.playlist_id
         assert second.quota.units == 0 and "nothing new was written" in second.summary
+
+
+@pytest.mark.req("FR-5.12", "FR-5.10")
+async def test_replay_of_a_finished_plan_needs_no_quota(tmp_path):
+    async with connect(_settings(tmp_path)) as (client, ctx):
+        plan, other = await _plan(client), await _plan(client)
+        args = {"plan_id": plan.plan_id, "confirmation_token": plan.confirmation_token}
+        first = CreateResult.model_validate(
+            (await client.call_tool("create_playlist", args)).structuredContent
+        )
+        ctx.ledger.record("test.drain", ctx.ledger.remaining("units"), "units", "ok")
+        assert ctx.ledger.remaining("units") == 0
+
+        result = await client.call_tool("create_playlist", args)
+        assert result.isError is False, result.content
+        again = CreateResult.model_validate(result.structuredContent)
+        assert again.idempotent_replay is True and again.playlist_id == first.playlist_id
+        assert again.quota.units == 0
+
+        # Another plan still needs quota: the replay path is the only one that skips the check.
+        refused = await client.call_tool(
+            "create_playlist", {"plan_id": other.plan_id, "confirmation_token": other.confirmation_token}
+        )
+        assert refused.isError is True
+        assert "QUOTA_BUDGET_INSUFFICIENT" in refused.content[0].text
