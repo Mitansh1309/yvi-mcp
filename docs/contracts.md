@@ -93,7 +93,7 @@ Every package folder has an `__init__.py`.
 | `YVI_REGION` | `IN` | Region for `videoCategories.list` |
 | `YVI_PLAN_TTL_MINUTES` | `15` | Confirmation token lifetime (FR-5.7) |
 | `YVI_FAIL` | none | Fixture-mode fault injection (B10) |
-| `YVI_FIXTURE_USER` | `default` | Fixture "me" profile: `default`, `empty`, `nochannel` |
+| `YVI_FIXTURE_USER` | `default` | Fixture "me" profile: `default`, `empty`, `nochannel`, `big` |
 | `YVI_FIXTURE_AUTH` | `ok` | Fixture auth state: `ok`, `none`, `expired`, `readonly` |
 | `YVI_LIVE_VIDEO_ID` | `dQw4w9WgXcQ` | Stable public video for live tests |
 
@@ -665,6 +665,9 @@ differs.
   - 3 playlists of 10–15 items with `added_at` dates
 - `empty`: a channel, nothing else
 - `nochannel`: no channel; inserts fail with `youtubeSignupRequired`
+- `big`: 1,000 synthetic likes and 16 private playlists of 50 videos each. The playlists contain the 800
+  videos outside the first 200 likes so engagement can analyse 1,000 distinct videos under its normal caps.
+  The extra videos and playlists are loaded only for this profile.
 
 **`FixtureTransport(corpus, fail=None, profile="default")`** answers every method in B6 with JSON shaped exactly like
 the real API (`kind`, `etag`, `items`, `pageInfo`, `nextPageToken`).
