@@ -20,11 +20,15 @@ sources: ["docs/security.md", "https://owasp.org/www-project-top-10-for-large-la
   from the fixture corpus. Secrets and telemetry checks therefore cover the requests live mode really makes.
 - **Finding 1: the API key reached Claude Desktop's log files.** httpx logs each request URL at INFO. The MCP SDK
   configures the root logger to print to stderr, which clients save to disk. Our redaction only covered our own
-  logger. Fix: `redact_http_logs()` in `transports/live.py` puts the redaction filter on the HTTP libraries'
-  loggers. Why the first test missed it: under pytest the root logger already has handlers, so the SDK's
-  `basicConfig` does nothing and no stderr handler exists. The test now adds its own root handler at DEBUG.
-- **Finding 2: unbounded free text.** Three inputs allowed more than 500 characters (NFR-SEC-3). Now capped, and a
-  schema test checks every free-text parameter.
+  logger. First fix: filters on the `httpx`, `httpcore` and `urllib3` loggers. **Review (Shaurya) showed that is
+  not enough:** a logger's filters do not run for records from its child loggers (`httpcore.http11`,
+  `urllib3.connectionpool`). Final fix: `install_record_redaction()` replaces the log record factory, so every
+  record from any logger is redacted when it is created, before any handler (including ones added later) sees
+  it. Why the first test missed the leak: under pytest the root logger already has handlers, so the SDK's
+  `basicConfig` does nothing. The test now adds its own root handler, and logs through child loggers too.
+- **Finding 2: unchecked input.** Two inputs allowed more than 500 characters (NFR-SEC-3), now capped, with a
+  schema test over every free-text parameter. Review also caught that `exclude_channel_ids` accepted malformed
+  IDs, which silently excluded nothing; items must now match `CHANNEL_ID_RE`.
 - Fuzzing lesson: random arguments almost all stop at `INVALID_INPUT`, which tests validation but not the
   services. The fuzzer starts from a valid call per tool and changes 0–2 fields, so about a quarter of the cases
   succeed and are checked against the output schema.

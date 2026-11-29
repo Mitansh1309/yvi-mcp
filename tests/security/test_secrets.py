@@ -182,3 +182,49 @@ def test_gitleaks_allowlist_covers_only_test_values():
     pattern = re.compile(allow["regexes"][0])
     assert pattern.fullmatch(sec.FAKE_API_KEY) and pattern.fullmatch(sec.FIXTURE_TOKEN)
     assert not pattern.search("AIza" + "x" * 35) and not pattern.search("ya29.a0Abcdef")
+
+
+@pytest.mark.req("NFR-SEC-1", "NFR-SEC-5")
+@pytest.mark.parametrize(
+    "logger_name",
+    [
+        "httpx",
+        "httpcore.http11",
+        "urllib3.connectionpool",
+        "google.auth.transport.requests",
+        "any.other.library",
+    ],
+)
+def test_secrets_are_redacted_in_every_loggers_emitted_output(logger_name, root_log):
+    """Child loggers propagate past their parents' filters, so redaction must not depend on the logger tree.
+
+    ``root_log`` is a handler added after the app is imported, like the MCP SDK's stderr handler.
+    """
+    import yvi_mcp.transports.live  # noqa: F401 - importing live mode installs the redaction
+
+    logger = logging.getLogger(logger_name)
+    # Make the record reach root_log even where a library cut propagation (google-auth sets
+    # logging.getLogger("google").propagate = False after first use), so redaction itself is tested.
+    chain = [
+        logging.getLogger(".".join(logger_name.split(".")[:i])) for i in range(1, logger_name.count(".") + 2)
+    ]
+    saved = [(lg, lg.propagate, lg.disabled) for lg in chain]
+    for lg in chain:
+        lg.propagate, lg.disabled = True, False
+    old_level = logger.level
+    logger.setLevel(logging.DEBUG)
+    try:
+        logger.debug(
+            'HTTP Request: GET https://www.googleapis.com/youtube/v3/videos?id=x&key=%s "200"',
+            sec.FAKE_API_KEY,
+        )
+        logger.info("send_request_headers request=%s", {"Authorization": f"Bearer {sec.FIXTURE_TOKEN}"})
+        logger.warning("refresh failed for ya29.%s", "a0TESTaccess-token-value")
+    finally:
+        logger.setLevel(old_level)
+        for lg, propagate, disabled in saved:
+            lg.propagate, lg.disabled = propagate, disabled
+    out = root_log.getvalue()
+    assert out.count("[REDACTED]") >= 3, out
+    for secret in (*sec.SECRETS, "ya29.a0TEST"):
+        assert secret not in out, f"{secret[:9]}... emitted by {logger_name}"
