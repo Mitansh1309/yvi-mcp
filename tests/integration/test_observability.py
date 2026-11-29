@@ -119,3 +119,25 @@ async def test_a_failed_call_logs_its_error_code(tmp_path, log_path, client_for)
     for line in lines:
         assert REQUIRED <= line.keys()
         assert line["level"] == "WARNING"
+
+
+@pytest.mark.req("NFR-QUAL-7", "NFR-SAFE-5")
+async def test_create_playlist_refusals_are_logged(tmp_path, log_path, client_for):
+    """Refusals happen before the service runs, but still get one tool_call line, with no quota used."""
+    read_only = _settings(tmp_path / "ro", log_path).model_copy(update={"read_only": True})
+    writable = _settings(tmp_path / "rw", log_path)
+    configure_logging(writable)
+    async with client_for(read_only) as (client, _):
+        result = await _call(client, "create_playlist", {"plan_id": "x", "confirmation_token": "y"})
+        assert result.content[0].text.startswith("INSUFFICIENT_SCOPE: ")
+    async with client_for(writable) as (client, _):
+        result = await _call(client, "create_playlist", {"plan_id": "missing", "confirmation_token": "y"})
+        assert result.content[0].text.startswith("CONFIRMATION_REQUIRED: ")
+
+    lines = _tool_lines(log_path)
+    assert [(line["tool"], line["error_code"]) for line in lines] == [
+        ("create_playlist", "INSUFFICIENT_SCOPE"),
+        ("create_playlist", "CONFIRMATION_REQUIRED"),
+    ]
+    for line in lines:
+        assert REQUIRED <= line.keys() and line["quota_units"] == 0 and line["level"] == "WARNING"

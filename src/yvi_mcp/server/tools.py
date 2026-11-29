@@ -158,6 +158,22 @@ def _refuse(code: ErrorCode, message: str, hint: str) -> ToolError:
     return ToolError(str(YviError(code, message, hint=hint)))
 
 
+def _refused_create(ctx: AppContext, code: ErrorCode, message: str, hint: str) -> ToolError:
+    """A create_playlist refusal, run through ``run_tool`` so it is logged like any call (NFR-QUAL-7).
+
+    It happens before any request, so its quota estimate is zero (``refused``) and the guard never blocks it.
+    """
+
+    def refuse() -> CreateResult:
+        raise YviError(code, message, hint=hint)
+
+    try:
+        run_tool(ctx, "create_playlist", {"refused": True}, refuse)
+    except ToolError as err:
+        return err
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def supports_elicitation(mcp_ctx: Context) -> bool:
     try:
         return mcp_ctx.session.check_client_capability(
@@ -577,14 +593,15 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
         title: Annotated[str | None, Field(max_length=150, description="Override the playlist title")] = None,
     ) -> CreateResult:
         if ctx.settings.read_only:  # NFR-SAFE-5: refuse before touching the plan or YouTube
-            raise _refuse(
+            raise _refused_create(
+                ctx,
                 ErrorCode.INSUFFICIENT_SCOPE,
                 "Writing to YouTube is disabled (read-only mode).",
                 READ_ONLY_HINT,
             )
         plan = ctx.plan_store.get(plan_id)
         if plan is None:
-            raise _refuse(ErrorCode.CONFIRMATION_REQUIRED, "plan not found", PLAN_HINT)
+            raise _refused_create(ctx, ErrorCode.CONFIRMATION_REQUIRED, "plan not found", PLAN_HINT)
 
         options = {"confirmation_token": confirmation_token, "elicitation_confirmed": False}
         options |= {"privacy_status": privacy_status, "title": title}
@@ -592,12 +609,13 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
             answer = await mcp_ctx.elicit(message=confirmation_message(plan), schema=ConfirmForm)
             if answer.action != "accept" or not answer.data.confirm:
                 ctx.plan_store.cancel(plan_id)
-                raise _refuse(
-                    ErrorCode.CONFIRMATION_REQUIRED, "User declined; the plan was cancelled.", PLAN_HINT
+                raise _refused_create(
+                    ctx, ErrorCode.CONFIRMATION_REQUIRED, "User declined; the plan was cancelled.", PLAN_HINT
                 )
             form = answer.data
             if form.privacy_status not in PRIVACY:
-                raise _refuse(
+                raise _refused_create(
+                    ctx,
                     ErrorCode.INVALID_INPUT,
                     f"privacy_status: {form.privacy_status!r} is not one of {', '.join(PRIVACY)}",
                     "Choose private, unlisted or public.",
