@@ -53,6 +53,18 @@ async def test_comparison_and_timestamp_basis(mcp_client):
     assert "YouTube does not say when you liked it" in s
 
 
+@pytest.mark.req("FR-4.1", "FR-4.7")
+async def test_no_sources_gives_empty_stats(mcp_client):
+    result = await mcp_client.call_tool("analyse_engagement", {"include_sources": []})
+    assert result.isError is False, result.content
+    data = EngagementResult.model_validate(result.structuredContent)
+    assert data.top_channels == [] and data.top_categories == [] and data.trends == []
+    assert all(n == 0 for n in data.sample_sizes.values())
+    assert "_No activity found in the selected sources._" in data.summary
+    assert "**Top channels**" not in data.summary and "```" not in data.summary
+    assert data.quota.units == 0 and data.quota.search_calls == 0
+
+
 @pytest.mark.req("FR-4.1", "IR-4")
 @pytest.mark.parametrize(
     "args",
@@ -60,6 +72,7 @@ async def test_comparison_and_timestamp_basis(mcp_client):
         {"period_a_start": "2026-02-01", "period_a_end": "2026-01-01"},  # end before start
         {"granularity": "day"},
         {"top_k": 0},
+        {"include_sources": ["history"]},
     ],
 )
 async def test_bad_input_is_invalid(mcp_client, args):

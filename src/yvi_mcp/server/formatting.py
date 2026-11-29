@@ -296,7 +296,7 @@ def engagement_summary(result: EngagementResult) -> str:
             f"| {escape_cell(c.name, 40)} | {c.count} | {c.percent:.0f}% |" for c in result.top_categories
         ]
         parts += ["**Top categories**", "\n".join(rows)]
-    if result.duration is not None:
+    if result.duration is not None and any(result.duration.histogram.values):
         d = result.duration
         stats = [f"median {hms(round(d.median_s))}" if d.median_s is not None else ""]
         stats.append(f"mean {hms(round(d.mean_s))}" if d.mean_s is not None else "")

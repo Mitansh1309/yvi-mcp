@@ -33,6 +33,16 @@ async def test_tool_matches_the_service_with_reasons(mcp_client, settings_fixtur
     assert data.quota.search_calls <= 3
 
 
+@pytest.mark.req("FR-3.7", "FR-3.8")
+async def test_no_sources_is_a_cold_start(mcp_client):
+    result = await mcp_client.call_tool("recommend_videos", {"include_sources": []})
+    assert result.isError is False, result.content
+    data = RecommendationsResult.model_validate(result.structuredContent)
+    assert data.cold_start is True and data.items == []
+    assert "Not enough activity to personalise yet" in data.summary and "search_videos" in data.summary
+    assert data.quota.units == 0 and data.quota.search_calls == 0
+
+
 @pytest.mark.req("FR-3.7")
 async def test_cold_start_suggests_search(client_for, tmp_path):
     async with client_for(_settings(tmp_path, fixture_user="empty")) as (client, _):
@@ -52,9 +62,7 @@ async def test_signed_out_is_auth_required(client_for, tmp_path):
 
 
 @pytest.mark.req("FR-3.1", "IR-4")
-@pytest.mark.parametrize(
-    "args", [{"max_results": 0}, {"include_sources": ["history"]}, {"include_sources": []}]
-)
+@pytest.mark.parametrize("args", [{"max_results": 0}, {"max_results": 51}, {"include_sources": ["history"]}])
 async def test_bad_input_is_refused(mcp_client, args):
     result = await mcp_client.call_tool("recommend_videos", args)
     assert result.isError is True

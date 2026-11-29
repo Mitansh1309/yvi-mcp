@@ -408,7 +408,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
             str | None, Field(max_length=30, description="Language name or 2-letter code, e.g. Hindi or hi")
         ] = None,
         include_sources: Annotated[
-            list[Source], Field(min_length=1, max_length=3, description="Which of the user's data to use")
+            list[Source], Field(max_length=3, description="Which of the user's data to use; [] uses none")
         ] = SOURCES,  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
     ) -> RecommendationsResult:
         params = {"max_results": max_results}
@@ -446,7 +446,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
         granularity: Literal["week", "month"] = "month",
         top_k: Annotated[int, Field(ge=1, le=50, description="How many top channels to list")] = 10,
         include_sources: Annotated[
-            list[Source], Field(min_length=1, max_length=3, description="Which of the user's data to use")
+            list[Source], Field(max_length=3, description="Which of the user's data to use; [] uses none")
         ] = SOURCES,  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
     ) -> EngagementResult:
         params = {"granularity": granularity, "top_k": top_k}

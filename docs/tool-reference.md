@@ -195,7 +195,7 @@ Recommend YouTube videos from the signed-in user's own likes, subscriptions and 
 | `topic_focus` | str \| None | `null` | 0–200 chars | Lean towards this topic, e.g. cooking |
 | `max_duration_minutes` | float \| None | `null` | 0 < x ≤ 1440 | Only videos at most this long |
 | `language` | str \| None | `null` | 0–30 chars | Language name or 2-letter code, e.g. Hindi or hi |
-| `include_sources` | list["likes" \| "subscriptions" \| "playlists"] | `["likes", "subscriptions", "playlists"]` | 1–3 items | Which of the user's data to use |
+| `include_sources` | list["likes" \| "subscriptions" \| "playlists"] | `["likes", "subscriptions", "playlists"]` | 0–3 items | Which of the user's data to use; [] uses none |
 
 **Output:** `RecommendationsResult`: `summary` (str), `warnings` (list[str]), `quota` (QuotaUsage), `untrusted_note` (str), `items` (list[RankedVideo]), `profile_counts` (dict[str, int]), `cold_start` (bool)
 
@@ -219,7 +219,7 @@ Summarise the signed-in user's YouTube activity: top channels and categories, to
 | `period_b_end` | str \| None | `null` | 0–10 chars | ISO date, e.g. 2025-01-31 |
 | `granularity` | "week" \| "month" | `"month"` |  |  |
 | `top_k` | int | `10` | 1 ≤ x ≤ 50 | How many top channels to list |
-| `include_sources` | list["likes" \| "subscriptions" \| "playlists"] | `["likes", "subscriptions", "playlists"]` | 1–3 items | Which of the user's data to use |
+| `include_sources` | list["likes" \| "subscriptions" \| "playlists"] | `["likes", "subscriptions", "playlists"]` | 0–3 items | Which of the user's data to use; [] uses none |
 
 **Output:** `EngagementResult`: `summary` (str), `warnings` (list[str]), `quota` (QuotaUsage), `untrusted_note` (str), `top_channels` (list[ChannelCount]), `top_categories` (list[CategoryCount]), `topic_categories` (list[TopicCount]), `trends` (list[Series]), `duration` (DurationStats \| None), `comparison` (PeriodComparison \| None), `sample_sizes` (dict[str, int]), `caps_applied` (list[str])
 
