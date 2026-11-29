@@ -9,3 +9,4 @@ One row per brain skill run. Newest at the bottom.
 | 2026-11-19 | brain-ingest | SH | [[agent-skills-format]] | SKILL.md format and the rules our validator enforces |
 | 2026-11-19 | brain-ingest | SH | [[para-method]] | PARA folders and how the vault uses them |
 | 2026-11-19 | manual | SH | [[yvi-mcp]] | Project map of content linking all Day 1 notes |
+| 2026-11-29 | manual | PK | [[live-test-policy]] | Live test budget, live.yml, shape parity and observability checks |
