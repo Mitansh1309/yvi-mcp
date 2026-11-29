@@ -52,12 +52,16 @@ def ndcg_at_10(ranked: Iterable[str], grades: Mapping[str, int]) -> float:
 
 
 def _grid(baseline: Mapping[str, float]) -> np.ndarray:
-    """Enumerate non-negative weights in 0.05 steps with a total of one."""
+    """Enumerate normalized weights in 0.05 steps while retaining all five signals."""
     steps = 20
-    components = len(baseline)
+    minimum = [6 if feature == "text_cos" else 1 for feature in baseline]
+    separators = steps - sum(minimum) + len(minimum) - 1
     grid = [
-        [(right - left - 1) / steps for left, right in pairwise((-1, *row, steps + components - 1))]
-        for row in combinations(range(steps + components - 1), components - 1)
+        [
+            (right - left - 1 + floor) / steps
+            for (left, right), floor in zip(pairwise((-1, *row, separators)), minimum, strict=True)
+        ]
+        for row in combinations(range(separators), len(minimum) - 1)
     ]
     return np.array([list(baseline.values()), *grid])
 
@@ -125,13 +129,29 @@ def _update_weights(weights: dict[str, float]) -> None:
     WEIGHTS_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _report_held_out(scores: np.ndarray, groups: Mapping[str, list[int]]) -> None:
+    """Tune on one part of each topic and score the selected weights on the other part."""
+    first_three = [index for group in groups.values() for index in group[:3]]
+    last_two = [index for group in groups.values() for index in group[3:]]
+    print("\n| Training seeds | Held-out seeds | B9 baseline nDCG@10 | Selected nDCG@10 | Gain |")
+    print("|---:|---:|---:|---:|---:|")
+    for training, held_out in ((first_three, last_two), (last_two, first_three)):
+        selected = int(scores[training].mean(axis=0).argmax())
+        baseline = scores[held_out, 0].mean()
+        calibrated = scores[held_out, selected].mean()
+        print(
+            f"| {len(training)} | {len(held_out)} | "
+            f"{baseline:.4f} | {calibrated:.4f} | {calibrated - baseline:+.4f} |"
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--dry-run", action="store_true", help="print the evaluation without updating weights"
     )
     args = parser.parse_args(argv)
-    labels = json.loads(LABELS_PATH.read_text(encoding="utf-8"))
+    labels = dict(sorted(json.loads(LABELS_PATH.read_text(encoding="utf-8")).items()))
     baseline = _B9_BASELINE
     grid = _grid(baseline)
     with TemporaryDirectory(prefix="yvi-calibrate-") as tmp:
@@ -147,16 +167,18 @@ def main(argv: list[str] | None = None) -> int:
     gain = float(averages[best] - averages[0])
     winning_weights = dict(zip(baseline, map(float, grid[best]), strict=True))
     topics = sorted({seed[:2] for seed in labels})
+    groups = {topic: [i for i, seed in enumerate(labels) if seed.startswith(topic)] for topic in topics}
     print("| Topic | B9 baseline nDCG@10 | Best nDCG@10 | Gain |")
     print("|---|---:|---:|---:|")
-    for topic in topics:
-        topic_scores = scores[[i for i, seed in enumerate(labels) if seed.startswith(topic)]].mean(axis=0)
+    for topic, group in groups.items():
+        topic_scores = scores[group].mean(axis=0)
         topic_gain = topic_scores[best] - topic_scores[0]
         print(f"| {topic} | {topic_scores[0]:.4f} | {topic_scores[best]:.4f} | {topic_gain:+.4f} |")
     print(f"| Overall | {averages[0]:.4f} | {averages[best]:.4f} | {gain:+.4f} |")
     print(
         "Best video weights: " + ", ".join(f"{name}={value:.2f}" for name, value in winning_weights.items())
     )
+    _report_held_out(scores, groups)
     if gain >= MIN_GAIN and not args.dry_run:
         if load_weights()["video"] != winning_weights:
             _update_weights(winning_weights)

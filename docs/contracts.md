@@ -614,8 +614,9 @@ Nothing is persisted beyond the cache (FR-4.7).
 
 - `tests/data/labelled_pairs.json` holds 30 seeds from the corpus. The relevant set is the seed's topic videos, with
   same-subtopic videos graded 2 and others 1.
-- `scripts/calibrate_weights.py` grid-searches the weights in steps of 0.05 (summing to 1) on nDCG@10 and writes the
-  best to `weights.toml`.
+- `scripts/calibrate_weights.py` grid-searches the weights in steps of 0.05 on nDCG@10. The weights sum to 1,
+  with a minimum of 0.05 for each signal and 0.30 for text cosine. It writes the best to `weights.toml`
+  when the gain reaches the threshold.
 - Keep the defaults unless nDCG improves by ≥0.02.
 
 ## B10 Synthetic corpus (`scripts/make_corpus.py` → `src/yvi_mcp/data/corpus.json`)

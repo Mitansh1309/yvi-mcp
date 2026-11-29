@@ -2,11 +2,11 @@
 
 [video]
 # FR-1: calibrated on 30 fixture seeds (TBD-4, ADR-0004); the scoring components remain configurable.
-text_cos = 0.05
-category_match = 0.00
-topic_jaccard = 0.95
-duration_sim = 0.00
-language_match = 0.00
+text_cos = 0.75
+category_match = 0.05
+topic_jaccard = 0.05
+duration_sim = 0.05
+language_match = 0.10
 
 [channel]
 # FR-2: 0.45*text_cos + 0.20*topic_jaccard + 0.25*category_distribution_cos + 0.10*duration_profile_sim

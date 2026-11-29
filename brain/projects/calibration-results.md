@@ -12,8 +12,8 @@ sources: ["../../docs/contracts.md", "../../docs/adr/0004-similarity-weights.md"
 
 - Evaluate five seeds from each of the six regular topics. Use the fixture provider's actual FR-1 candidates and the service's rounded scores, video-ID tie-break, and channel cap.
 - Assign grade 1 to other videos in the seed topic and grade 2 when the titles also share a subtopic keyword. The title's topic prefix is excluded when comparing keywords.
-- Search weights in steps of 0.05. The best configuration raised mean nDCG@10 from 0.8883 to 0.9134. The improvement of 0.0251 met the 0.02 threshold for applying the FR-1 weights.
-- The chosen weights concentrate on topic overlap. The labels measure topic relevance on the synthetic corpus and do not include separate relevance judgments about video length or language.
+- Search weights in steps of 0.05 with at least 0.05 for every signal and at least 0.30 for text. The selected weights raised mean nDCG@10 from 0.8883 to 0.9113, meeting the 0.02 threshold for applying the FR-1 weights.
+- Fitting the unconstrained grid on three seeds per topic picked 0.95 language weight. Reversing the split picked 0.95 topic weight. The constrained grid improved held-out nDCG@10 by 0.0153 and 0.0229 in the two directions.
 
 ## Related
 
