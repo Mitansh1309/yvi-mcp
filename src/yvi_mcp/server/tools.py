@@ -5,7 +5,8 @@ runs its service through ``runner.run_tool`` (quota estimate and guard, call con
 returns a ``server.schemas`` model whose ``summary`` is built here with ``server.formatting``.
 """
 
-# Owner: MS, Day 2 (lookup/quota tools Day 4; similar videos, auth status Day 5; playlist tools Day 6)
+# Owner: MS, Day 2 (lookup/quota tools Day 4; similar videos, auth status Day 5; playlist tools Day 6;
+# recommendations, engagement, playlist analysis Day 7)
 
 from typing import Annotated, Literal
 
@@ -24,8 +25,11 @@ from yvi_mcp.server.schemas import (
     AuthStatus,
     ChannelDetailsResult,
     CreateResult,
+    EngagementResult,
     PlanResult,
+    PlaylistAnalysis,
     QuotaStatus,
+    RecommendationsResult,
     ResolveResult,
     SearchResult,
     SimilarChannelsResult,
@@ -33,10 +37,13 @@ from yvi_mcp.server.schemas import (
     VideoDetailsResult,
 )
 from yvi_mcp.services import (
+    engagement,
     lookup,
+    playlist_analysis,
     playlist_creator,
     playlist_planner,
     quota_status,
+    recommendations,
     similar_channels,
     similar_videos,
 )
@@ -52,6 +59,9 @@ DESTRUCTIVE = ToolAnnotations(
 )
 
 Fresh = Annotated[bool, Field(description="Skip the cache and fetch from YouTube again (costs quota).")]
+Source = Literal["likes", "subscriptions", "playlists"]
+SOURCES: list[Source] = ["likes", "subscriptions", "playlists"]
+IsoDate = Annotated[str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")]
 
 
 # --------------------------------------------------------------------------- summaries
@@ -104,6 +114,21 @@ def _channels_summary(r: SimilarChannelsResult) -> SimilarChannelsResult:
     seed = r.seed
     heading = f"Channels similar to **{fmt.escape_cell(seed.title)}** ([channel]({seed.url})):"
     r.summary = fmt.with_attribution(heading, fmt.channel_table(r.items), fmt.warning_lines(r.warnings))
+    return r
+
+
+def _recommend_summary(r: RecommendationsResult) -> RecommendationsResult:
+    r.summary = fmt.recommendations_summary(r)
+    return r
+
+
+def _engagement_summary(r: EngagementResult) -> EngagementResult:
+    r.summary = fmt.engagement_summary(r)
+    return r
+
+
+def _analysis_summary(r: PlaylistAnalysis) -> PlaylistAnalysis:
+    r.summary = fmt.analysis_summary(r)
     return r
 
 
@@ -359,6 +384,114 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
             params,
             lambda: _channels_summary(
                 similar_channels.find_similar_channels(ctx, channel_ref, max_results=max_results)
+            ),
+        )
+
+    @mcp.tool(
+        name="recommend_videos",
+        description=(
+            "Recommend YouTube videos from the signed-in user's own likes, subscriptions and playlists. "
+            "Each result says why it was picked; videos the user already liked or saved are left out. "
+            "Needs sign-in. Costs up to 3 search calls and 40 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def recommend_videos(
+        max_results: Annotated[int, Field(ge=1, le=50)] = 10,
+        topic_focus: Annotated[
+            str | None, Field(max_length=200, description="Lean towards this topic, e.g. cooking")
+        ] = None,
+        max_duration_minutes: Annotated[
+            float | None, Field(gt=0, le=1440, description="Only videos at most this long")
+        ] = None,
+        language: Annotated[
+            str | None, Field(max_length=30, description="Language name or 2-letter code, e.g. Hindi or hi")
+        ] = None,
+        include_sources: Annotated[
+            list[Source], Field(min_length=1, max_length=3, description="Which of the user's data to use")
+        ] = SOURCES,  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
+    ) -> RecommendationsResult:
+        params = {"max_results": max_results}
+        return run_tool(
+            ctx,
+            "recommend_videos",
+            params,
+            lambda: _recommend_summary(
+                recommendations.recommend_videos(
+                    ctx,
+                    max_results=max_results,
+                    topic_focus=topic_focus,
+                    max_duration_minutes=max_duration_minutes,
+                    language=language,
+                    include_sources=tuple(include_sources),
+                )
+            ),
+        )
+
+    @mcp.tool(
+        name="analyse_engagement",
+        description=(
+            "Summarise the signed-in user's YouTube activity: top channels and categories, topics, trends by "
+            "week or month, preferred video lengths, and optionally a comparison of two date ranges. Each "
+            "trend says which timestamp it is based on. Needs sign-in. "
+            "Costs no search calls and up to 50 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def analyse_engagement(
+        period_a_start: IsoDate = None,
+        period_a_end: IsoDate = None,
+        period_b_start: IsoDate = None,
+        period_b_end: IsoDate = None,
+        granularity: Literal["week", "month"] = "month",
+        top_k: Annotated[int, Field(ge=1, le=50, description="How many top channels to list")] = 10,
+        include_sources: Annotated[
+            list[Source], Field(min_length=1, max_length=3, description="Which of the user's data to use")
+        ] = SOURCES,  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
+    ) -> EngagementResult:
+        params = {"granularity": granularity, "top_k": top_k}
+        return run_tool(
+            ctx,
+            "analyse_engagement",
+            params,
+            lambda: _engagement_summary(
+                engagement.analyse_engagement(
+                    ctx,
+                    period_a_start=period_a_start,
+                    period_a_end=period_a_end,
+                    period_b_start=period_b_start,
+                    period_b_end=period_b_end,
+                    granularity=granularity,
+                    top_k=top_k,
+                    include_sources=tuple(include_sources),
+                )
+            ),
+        )
+
+    @mcp.tool(
+        name="analyse_playlist",
+        description=(
+            "Analyse a playlist plan from plan_playlist, or an existing YouTube playlist: number of videos, "
+            "total and mean length, distinct channels and category mix, plus the plan's constraint checks. "
+            "Give exactly one of plan_id or playlist_ref. Costs up to 3 units."
+        ),
+        annotations=READ_ONLY,
+    )
+    def analyse_playlist(
+        plan_id: Annotated[
+            str | None, Field(max_length=100, description="plan_id from plan_playlist")
+        ] = None,
+        playlist_ref: Annotated[
+            str | None, Field(max_length=500, description="Playlist URL (with list=) or playlist ID")
+        ] = None,
+    ) -> PlaylistAnalysis:
+        params = {"plan_id": plan_id, "playlist_ref": playlist_ref}
+        return run_tool(
+            ctx,
+            "analyse_playlist",
+            params,
+            lambda: _analysis_summary(
+                playlist_analysis.analyse_playlist(ctx, plan_id=plan_id, playlist_ref=playlist_ref)
             ),
         )
 
