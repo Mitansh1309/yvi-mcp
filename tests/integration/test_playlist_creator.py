@@ -1,5 +1,6 @@
 """Playlist creation over fixture mode with writes allowed (FR-5.8, FR-5.10–5.13, NFR-SAFE-1, NFR-SAFE-3)."""
 
+import threading
 from datetime import UTC, datetime
 
 import pytest
@@ -211,6 +212,51 @@ def test_elicitation_confirmation_needs_no_token(make_ctx):
     assert result.status == "created"
     again = create(ctx, plan.plan_id, confirmation_token=plan.confirmation_token, elicitation_confirmed=False)
     assert again.idempotent_replay is True
+
+
+@pytest.mark.req("FR-5.12")
+@pytest.mark.parametrize("elicitation_confirmed", [False, True])
+def test_overlapping_calls_with_the_same_token_create_one_playlist(
+    make_ctx, monkeypatch, elicitation_confirmed
+):
+    """Two calls overlap while the first waits for the write-scope sign-in (it can take minutes live)."""
+    ctx = make_ctx()
+    plan = _plan(ctx)
+    before = _playlist_ids(ctx)
+    inside, release = threading.Event(), threading.Event()
+    original = ctx.token_manager.ensure_write_scope
+
+    def slow_sign_in(*args, **kwargs):
+        if not inside.is_set():
+            inside.set()
+            assert release.wait(5)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(ctx.token_manager, "ensure_write_scope", slow_sign_in)
+    args = {"confirmation_token": plan.confirmation_token, "elicitation_confirmed": elicitation_confirmed}
+    results: list = []
+
+    def first_call():
+        results.append(create(ctx, plan.plan_id, **args))
+
+    first = threading.Thread(target=first_call)
+    first.start()
+    assert inside.wait(5)
+    try:
+        with pytest.raises(YviError) as err:
+            create(ctx, plan.plan_id, **args)
+    finally:
+        release.set()
+        first.join(5)
+    assert err.value.code is ErrorCode.CONFIRMATION_REQUIRED
+    assert "already being created" in err.value.message
+
+    [result] = results
+    assert result.status == "created"
+    assert len(_playlist_ids(ctx)) == len(before) + 1  # only one playlist was written
+    if not elicitation_confirmed:  # once the first call is done, a retry gets its result
+        again = create(ctx, plan.plan_id, **args)
+        assert again.idempotent_replay is True and again.playlist_id == result.playlist_id
 
 
 @pytest.mark.req("FR-5.10")

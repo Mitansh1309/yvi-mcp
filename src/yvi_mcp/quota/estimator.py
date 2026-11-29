@@ -40,6 +40,8 @@ def _raw(tool_name: str, params: Mapping[str, Any]) -> tuple[int, int]:
     if tool_name == "get_channel_details":
         return 0, 3 + math.ceil(_count(params.get("recent_uploads", 10)) / 50)
     if tool_name == "create_playlist":
+        if params.get("replay"):  # a retry that returns the stored result writes nothing (FR-5.12)
+            return 0, 0
         return 0, 50 + 50 * _count(params.get("items", 0))
     table = {
         "search_videos": (1, 2),
@@ -60,7 +62,8 @@ def _raw(tool_name: str, params: Mapping[str, Any]) -> tuple[int, int]:
 def estimate(
     tool_name: str, params: Mapping[str, Any] | None = None, config: QuotaConfig | None = None
 ) -> Estimate:
-    """Upper bound on the quota a tool call can use. ``create_playlist`` takes ``params["items"]`` (count)."""
+    """Upper bound on the quota a tool call can use. ``create_playlist`` takes ``params["items"]`` (count)
+    and ``params["replay"]`` (a retry of a finished plan, which costs nothing)."""
     config = config or load_quota_config()
     search, units = _raw(tool_name, params or {})
     if config.model == "units":

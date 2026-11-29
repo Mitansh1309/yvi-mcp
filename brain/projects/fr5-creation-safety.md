@@ -29,6 +29,13 @@ sources: ["src/yvi_mcp/services/playlist_creator.py", "tests/integration/test_pl
   quota and rate-limit errors stop the run instead, because every later insert would fail the same way.
 - Same token after a result is stored: the stored result comes back with `idempotent_replay=True` and nothing
   is written (FR-5.12).
+- One call at a time per plan: `create` runs inside `plan_store.exclusive(plan_id)`, a lock-guarded section that
+  also covers the confirmation check. Tool calls run in worker threads, and the write-scope sign-in can take
+  minutes live, so without it two calls with the same token both passed `validate` and wrote two playlists.
+  The second call is refused at once (`CONFIRMATION_REQUIRED`, "already being created"); retrying with the same
+  token after the first finishes replays its result (PR #32 review).
+- A replay costs nothing, so the tool marks it (`replay=True`) and the estimator gives 0 units. Without this the
+  runner's quota pre-check refused a retry with `QUOTA_BUDGET_INSUFFICIENT` when quota had run out (PR #32 review).
 - Resume: if the plan has a `playlist_id` but no stored result, the next call lists the playlist with cache
   reads skipped (a stale cached list would cause duplicate inserts) and inserts only the missing videos, at
   positions that keep plan order.

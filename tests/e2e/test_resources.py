@@ -13,7 +13,12 @@ pytestmark = pytest.mark.anyio
 async def test_resources_and_templates_are_listed(mcp_client):
     static = [str(r.uri) for r in (await mcp_client.list_resources()).resources]
     templates = {t.uriTemplate: t for t in (await mcp_client.list_resource_templates()).resourceTemplates}
-    assert static == ["yvi://quota/status"]
+    assert sorted(static) == [
+        "youtube://me/liked",
+        "youtube://me/playlists",
+        "youtube://me/subscriptions",
+        "yvi://quota/status",
+    ]
     assert set(templates) == {"youtube://video/{video_id}", "youtube://channel/{channel_id}"}
     assert all(t.mimeType == "application/json" and t.description for t in templates.values())
 

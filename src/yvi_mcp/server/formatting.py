@@ -18,7 +18,10 @@ from yvi_mcp.quota.guard import tz_abbreviation
 from yvi_mcp.server.schemas import (
     AuthStatus,
     ChannelView,
+    ConstraintCheck,
+    CreateResult,
     ItemError,
+    PlanResult,
     QuotaStatus,
     RankedChannel,
     RankedVideo,
@@ -162,6 +165,71 @@ def auth_table(status: AuthStatus) -> str:
     if not status.authorised:
         table += "\n\nNot signed in. Run `uv run yvi-mcp auth login` in a terminal to sign in."
     return table
+
+
+PLAN_HEADER = "| # | Title | Channel | Length | Link |\n|---|---|---|---|---|"
+
+
+def constraints_line(plan: PlanResult) -> str:
+    c = plan.constraints
+    total = f"{c.total_duration_minutes:g} min total (±{c.tolerance_percent:g}%)"
+    parts = [f"**{escape_cell(c.topic, 80)}**", total]
+    if c.max_video_minutes is not None:
+        parts.append(f"each video ≤ {c.max_video_minutes:g} min")
+    if c.min_video_minutes is not None:
+        parts.append(f"each video ≥ {c.min_video_minutes:g} min")
+    if c.language:
+        parts.append(f"language {c.language}")
+    parts.append(f"at most {c.max_videos} videos")
+    return "Constraints: " + ", ".join(parts) + "."
+
+
+def checks_table(checks: Sequence[ConstraintCheck]) -> str:
+    rows = ["| Check | Result | Detail |", "|---|---|---|"]
+    rows += [
+        f"| {escape_cell(c.name, 40)} | {'pass' if c.passed else 'FAIL'} | {escape_cell(c.detail, 120)} |"
+        for c in checks
+    ]
+    return "\n".join(rows)
+
+
+def plan_summary(plan: PlanResult) -> str:
+    """The playlist preview (IR-3): constraints, the videos, the checks, total, cost and the yes/no line."""
+    rows = [PLAN_HEADER]
+    for item in plan.items:
+        v = item.video
+        rows.append(
+            f"| {item.position} | {escape_cell(v.title)} | {escape_cell(v.channel_title, 40)} "
+            f"| {hms(v.duration_s)} | [watch]({v.url}) |"
+        )
+    total = (
+        f"**Total:** {plan.total_duration_hms} across {len(plan.items)} videos. "
+        f"**Estimated creation cost:** {plan.estimated_creation_cost.units:,} units."
+    )
+    return with_attribution(
+        constraints_line(plan),
+        "\n".join(rows),
+        checks_table(plan.checks),
+        total,
+        warning_lines(plan.warnings),
+        f"**{plan.instructions}**",
+    )
+
+
+def create_summary(result: CreateResult) -> str:
+    """After create_playlist: link, inserted count, failed items and quota used."""
+    if result.idempotent_replay:
+        head = "Playlist already created earlier (nothing new was written)"
+    elif result.status == "created":
+        head = "Playlist created"
+    else:
+        head = "Playlist partly created"
+    lines = [
+        f"{head}: **{escape_cell(result.title)}** ({result.privacy_status}). [Open on YouTube]({result.url})",
+        f"Added {result.inserted} video{'' if result.inserted == 1 else 's'}. "
+        f"Quota used: {result.quota.units:,} units.",
+    ]
+    return "\n\n".join(p for p in [*lines, item_errors(result.failed), warning_lines(result.warnings)] if p)
 
 
 def with_attribution(*parts: str) -> str:
