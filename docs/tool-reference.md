@@ -137,7 +137,7 @@ Find YouTube videos similar to a given video, ranked by topic, title, tags, cate
 | `max_duration_minutes` | float \| None | `null` | 0 < x ≤ 1440 | Only videos at most this long |
 | `language` | str \| None | `null` | 0–30 chars | Language name or 2-letter code, e.g. Hindi or hi |
 | `published_after` | str \| None | `null` | 0–10 chars | ISO date, e.g. 2025-01-31 |
-| `exclude_channel_ids` | list[str] | `[]` | 0–50 items | Channel IDs to leave out |
+| `exclude_channel_ids` | list[str] | `[]` | 0–50 items | Channel IDs (UC + 22 characters) to leave out |
 | `same_channel_allowed` | bool | `true` |  | Allow results from the seed video's own channel |
 
 **Output:** `SimilarVideosResult`: `summary` (str), `warnings` (list[str]), `quota` (QuotaUsage), `untrusted_note` (str), `seed` (VideoView), `items` (list[RankedVideo]), `limited_metadata` (bool), `candidates_considered` (int)
