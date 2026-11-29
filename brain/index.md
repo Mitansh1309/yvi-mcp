@@ -36,6 +36,10 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 - [[para-method]]
 - [[sdlc-and-second-brain]]
 
+## Summaries
+
+- [[tool-catalogue]]: every tool, resource and prompt (links to docs/tool-reference.md)
+
 ## Reviews
 
 ## AI sessions

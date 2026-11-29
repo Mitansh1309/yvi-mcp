@@ -16,7 +16,8 @@ VIDEO = "LA000000001"
 CHANNEL = f"UCLA{1:020d}"
 REQUIRED = {"tool", "call_id", "duration_ms", "cache_hit", "quota_units", "quota_search"}
 
-# One cheap, valid call per tool. A new tool must be added here, or test_every_tool_is_covered fails.
+# One cheap, valid call per tool, in this order. A new tool must be added here, or
+# test_every_tool_is_covered fails. analyse_playlist and create_playlist use the plan made just before.
 CALLS: dict[str, dict] = {
     "resolve_input": {"ref": f"https://www.youtube.com/watch?v={VIDEO}"},
     "get_video_details": {"refs": [VIDEO]},
@@ -26,7 +27,10 @@ CALLS: dict[str, dict] = {
     "find_similar_videos": {"video_ref": VIDEO, "max_results": 3},
     "auth_status": {},
     "find_similar_channels": {"channel_ref": CHANNEL, "max_results": 3},
+    "recommend_videos": {"max_results": 3},
+    "analyse_engagement": {"top_k": 3},
     "plan_playlist": {"request": "1 hour of linear algebra"},
+    "analyse_playlist": {},  # filled from the plan_playlist result
     "create_playlist": {},  # filled from the plan_playlist result
 }
 # Calls that fail on purpose, so the error_code field is checked too.
@@ -72,17 +76,21 @@ async def test_every_tool_is_covered(mcp_client):
 async def test_each_tool_call_logs_the_required_fields(tmp_path, log_path, client_for):
     settings = _settings(tmp_path, log_path)
     configure_logging(settings)
+    plan: dict = {}
     async with client_for(settings) as (client, _):
         for name, args in CALLS.items():
-            if name == "create_playlist":
-                plan = (await _call(client, "plan_playlist", CALLS["plan_playlist"])).structuredContent
+            if name == "analyse_playlist":
+                args = {"plan_id": plan["plan_id"]}
+            elif name == "create_playlist":
                 args = {"plan_id": plan["plan_id"], "confirmation_token": plan["confirmation_token"]}
             result = await _call(client, name, args)
             assert result.isError is False, (name, result.content)
+            if name == "plan_playlist":
+                plan.update(result.structuredContent)
 
     lines = _tool_lines(log_path)
     assert {line["tool"] for line in lines} == set(CALLS)
-    assert len(lines) == len(CALLS) + 1  # plan_playlist ran twice
+    assert len(lines) == len(CALLS)
     for line in lines:
         missing = REQUIRED - line.keys()
         assert not missing, (line["tool"], missing)
