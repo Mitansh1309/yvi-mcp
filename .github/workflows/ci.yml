@@ -65,6 +65,22 @@ jobs:
       - name: Traceability (from Day 9)
         run: if [ -f scripts/gen_traceability.py ]; then uv run python scripts/gen_traceability.py --check; else echo "SKIP gen_traceability.py"; fi
 
+  local-check:
+    # SK-2, NFR-QUAL-4: build, test, start the stdio server, fetch a video and shut down, on all three OS.
+    name: local-check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv run --locked python skills/local-check/scripts/local_check.py --mode fixture
+
   secrets:
     runs-on: ubuntu-latest
     steps:
