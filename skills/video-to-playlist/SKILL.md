@@ -19,8 +19,10 @@ Run the five steps in order, using only the yvi-mcp tools below. Never go past s
 the user in this conversation.
 
 1. **Summarise the video.** Call `get_video_details` with `refs=["<video URL or ID>"]`.
-   - If `errors` has an entry for the video (for example `NOT_FOUND`: private or deleted), stop here (see Failure
-     handling).
+   - If `errors` has an entry for the video (for example `NOT_FOUND`: private or deleted), stop the whole run now:
+     do not call any other tool, not even `find_similar_videos`. Reply starting with "Step 1 failed with
+     `<code>`" (for example "Step 1 failed with `NOT_FOUND`"), explain it using the Failure handling table, and
+     ask for another video.
    - Otherwise write a summary of at most 120 words from `videos[0]` and start it with "Based on title,
      description and chapters:". The tools have no transcript; do not claim to know what is said in the video.
 2. **Find similar videos.** Call `find_similar_videos` with `video_ref` set to the same video. Show the top 5 results
