@@ -93,7 +93,7 @@ Every package folder has an `__init__.py`.
 | `YVI_REGION` | `IN` | Region for `videoCategories.list` |
 | `YVI_PLAN_TTL_MINUTES` | `15` | Confirmation token lifetime (FR-5.7) |
 | `YVI_FAIL` | none | Fixture-mode fault injection (B10) |
-| `YVI_FIXTURE_USER` | `default` | Fixture "me" profile: `default`, `empty`, `nochannel` |
+| `YVI_FIXTURE_USER` | `default` | Fixture "me" profile: `default`, `empty`, `nochannel`, `big` |
 | `YVI_FIXTURE_AUTH` | `ok` | Fixture auth state: `ok`, `none`, `expired`, `readonly` |
 | `YVI_LIVE_VIDEO_ID` | `dQw4w9WgXcQ` | Stable public video for live tests |
 
@@ -481,8 +481,9 @@ class ToolResult(BaseModel):
 - **Queries.** q1 = seed top terms 1–3; q2 = terms 4–6; q3 = the first 8 tokens of the seed title.
 - **Candidate pool.** Each query is one `search.list` with `maxResults=50`. Add the seed channel's 10 most recent
   uploads (via the `UU…` uploads playlist). The pool is ≤160 videos; enrich them with `videos.list` in batches of 50.
-- **Score.** `S = 0.55·text_cos + 0.15·category_match + 0.15·topic_jaccard + 0.10·duration_sim + 0.05·language_match`,
-  rounded to 4 dp.
+- **Score.** The weighted sum of text cosine, category match, topic Jaccard, duration similarity, and language
+  match is rounded to 4 dp. The initial weights were 0.55, 0.15, 0.15, 0.10, and 0.05 respectively. The Day 8
+  calibrated weights are in `weights.toml` and ADR-0004.
   - `duration_sim = max(0, 1 − |ln(d_c/d_s)| / ln 10)`, or 0 if either duration is unknown.
   - `language_match` is 1 if both languages are known and equal, 0.5 if either is unknown, otherwise 0.
   - `topic_jaccard` is 0 when both topic sets are empty.
@@ -613,8 +614,9 @@ Nothing is persisted beyond the cache (FR-4.7).
 
 - `tests/data/labelled_pairs.json` holds 30 seeds from the corpus. The relevant set is the seed's topic videos, with
   same-subtopic videos graded 2 and others 1.
-- `scripts/calibrate_weights.py` grid-searches the weights in steps of 0.05 (summing to 1) on nDCG@10 and writes the
-  best to `weights.toml`.
+- `scripts/calibrate_weights.py` grid-searches the weights in steps of 0.05 on nDCG@10. The weights sum to 1,
+  with a minimum of 0.05 for each signal and 0.30 for text cosine. It writes the best to `weights.toml`
+  when the gain reaches the threshold.
 - Keep the defaults unless nDCG improves by ≥0.02.
 
 ## B10 Synthetic corpus (`scripts/make_corpus.py` → `src/yvi_mcp/data/corpus.json`)
@@ -665,6 +667,9 @@ differs.
   - 3 playlists of 10–15 items with `added_at` dates
 - `empty`: a channel, nothing else
 - `nochannel`: no channel; inserts fail with `youtubeSignupRequired`
+- `big`: 1,000 synthetic likes and 16 private playlists of 50 videos each. The playlists contain the 800
+  videos outside the first 200 likes so engagement can analyse 1,000 distinct videos under its normal caps.
+  The extra videos and playlists are loaded only for this profile.
 
 **`FixtureTransport(corpus, fail=None, profile="default")`** answers every method in B6 with JSON shaped exactly like
 the real API (`kind`, `etag`, `items`, `pageInfo`, `nextPageToken`).

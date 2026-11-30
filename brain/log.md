@@ -11,4 +11,5 @@ One row per brain skill run. Newest at the bottom.
 | 2026-11-19 | manual | SH | [[yvi-mcp]] | Project map of content linking all Day 1 notes |
 | 2026-11-29 | manual | PK | [[live-test-policy]] | Live test budget, live.yml, shape parity and observability checks |
 | 2026-11-29 | manual | MS | [[tool-catalogue]] | Generated tool reference, catalogue test and Day 7 tools |
+| 2026-11-29 | manual | PK | [[security-review]] | Security suite, two findings fixed (key in library logs, unbounded text) |
 | 2026-11-29 | manual | MS | [[local-check]] | local-check skill, 3-OS CI job, coverage gate |

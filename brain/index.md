@@ -44,6 +44,8 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 
 ## Reviews
 
+- [[security-review]]: Day 8 security suite and the two findings it fixed
+
 ## AI sessions
 
 - [[ai-session-d02-architecture]]

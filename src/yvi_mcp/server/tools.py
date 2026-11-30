@@ -17,6 +17,7 @@ from mcp.types import ClientCapabilities, ElicitationCapability, ToolAnnotations
 from pydantic import BaseModel, Field
 
 from yvi_mcp.errors import ErrorCode, YviError
+from yvi_mcp.models import CHANNEL_ID_RE
 from yvi_mcp.providers.api_provider import READ_ONLY_HINT
 from yvi_mcp.server import formatting as fmt
 from yvi_mcp.server.context import AppContext
@@ -59,6 +60,10 @@ DESTRUCTIVE = ToolAnnotations(
 )
 
 Fresh = Annotated[bool, Field(description="Skip the cache and fetch from YouTube again (costs quota).")]
+Ref = Annotated[str, Field(max_length=500)]  # NFR-SEC-3: free text is at most 500 characters
+ChannelId = Annotated[
+    str, Field(min_length=24, max_length=24, pattern=CHANNEL_ID_RE)
+]  # NFR-SEC-3: a typo must fail, not exclude nothing
 Source = Literal["likes", "subscriptions", "playlists"]
 SOURCES: list[Source] = ["likes", "subscriptions", "playlists"]
 IsoDate = Annotated[str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")]
@@ -236,7 +241,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
         annotations=READ_ONLY,
     )
     def get_video_details(
-        refs: Annotated[list[str], Field(min_length=1, max_length=50, description="Video URLs or IDs")],
+        refs: Annotated[list[Ref], Field(min_length=1, max_length=50, description="Video URLs or IDs")],
         description_chars: Annotated[
             int, Field(ge=0, le=5000, description="Description length to return")
         ] = 1000,
@@ -344,7 +349,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
             str | None, Field(max_length=10, description="ISO date, e.g. 2025-01-31")
         ] = None,
         exclude_channel_ids: Annotated[
-            list[str], Field(max_length=50, description="Channel IDs to leave out")
+            list[ChannelId], Field(max_length=50, description="Channel IDs (UC + 22 characters) to leave out")
         ] = [],  # noqa: B006 - FastMCP copies defaults per call; contract B8 default
         same_channel_allowed: Annotated[
             bool, Field(description="Allow results from the seed video's own channel")
@@ -523,7 +528,7 @@ def register(mcp: FastMCP, ctx: AppContext) -> None:
     )
     def plan_playlist(
         request: Annotated[
-            str | None, Field(max_length=1000, description="The request in the user's own words")
+            str | None, Field(max_length=500, description="The request in the user's own words")
         ] = None,
         topic: Annotated[str | None, Field(max_length=200, description="What the videos are about")] = None,
         total_duration_minutes: Annotated[

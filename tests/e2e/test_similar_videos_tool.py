@@ -59,3 +59,29 @@ async def test_listed_with_schema_and_read_only_annotations(mcp_client):
     assert tool.annotations.readOnlyHint is True and tool.annotations.openWorldHint is True
     props = tool.inputSchema["properties"]
     assert {"video_ref", "max_results", "exclude_channel_ids", "same_channel_allowed"} <= set(props)
+
+
+@pytest.mark.req("FR-1.1", "NFR-SEC-3", "IR-4")
+@pytest.mark.parametrize(
+    "bad", ["UCLA0000000000000000001", "la_channel1", "@la_channel1", "UC" + "x" * 23, ""]
+)
+async def test_malformed_excluded_channel_id_is_invalid_input(mcp_client, bad):
+    """A typo in exclude_channel_ids must fail loudly; otherwise it silently excludes nothing."""
+    result = await mcp_client.call_tool(
+        "find_similar_videos", {"video_ref": "LA000000001", "exclude_channel_ids": [f"UCLA{1:020d}", bad]}
+    )
+    assert result.isError is True
+    text = result.content[0].text
+    assert text.startswith("INVALID_INPUT: ") and "exclude_channel_ids" in text
+
+
+@pytest.mark.req("FR-1.1", "FR-1.4")
+async def test_valid_excluded_channel_is_left_out(mcp_client):
+    channel = f"UCLA{1:020d}"
+    result = await mcp_client.call_tool(
+        "find_similar_videos",
+        {"video_ref": "LA000000001", "exclude_channel_ids": [channel], "max_results": 10},
+    )
+    assert result.isError is False, result.content
+    items = result.structuredContent["items"]
+    assert items and all(item["video"]["channel_id"] != channel for item in items)

@@ -330,6 +330,54 @@ def _subscription(channel: JsonObject, index: int) -> JsonObject:
     }
 
 
+def _big_profile(channels: dict[str, JsonObject], owner: JsonObject) -> JsonObject:
+    """Build activity that reaches 1,000 video observations under the FR-4 source caps."""
+    topics = list(TOPICS.items())
+    videos = {}
+    for index in range(1000):
+        code, topic = topics[index % len(topics)]
+        video_id = f"BG{index + 1:09d}"
+        videos[video_id] = _video(
+            video_id,
+            channels[f"UC{code}{1:020d}"],
+            topic,
+            f"Synthetic activity video {index + 1:04d}",
+            _timestamp(PROFILE_DATE - timedelta(days=index + 1)),
+            _duration(45 + index % 61 * 60),
+        )
+
+    playlists = {}
+    playlist_items = {}
+    # FR-4 reads the first 200 likes. Saving the other 800 videos supplies distinct
+    # observations without changing the production source limits.
+    saved = list(videos.values())[200:]
+    for start in range(0, len(saved), 50):
+        index = start // 50 + 1
+        selection = saved[start : start + 50]
+        playlist_id = f"PLBIG{index:06d}"
+        published = PROFILE_DATE + timedelta(days=index)
+        playlist = _playlist(
+            playlist_id,
+            owner,
+            f"Fixture activity playlist {index}",
+            _timestamp(published),
+            len(selection),
+            "private",
+        )
+        playlists[playlist_id] = playlist
+        playlist_items[playlist_id] = [
+            _playlist_item(playlist, video, position, _timestamp(published + timedelta(days=position * 10)))
+            for position, video in enumerate(selection)
+        ]
+    return {
+        "channel_id": owner["id"],
+        "liked_video_ids": list(videos),
+        "subscriptions": [],
+        "playlist_ids": list(playlists),
+        "resources": {"videos": videos, "playlists": playlists, "playlist_items": playlist_items},
+    }
+
+
 def generate_corpus() -> JsonObject:
     """Generate API resources and the IDs needed to replay each signed-in profile."""
     rng = Random(42)  # noqa: S311 - seeded for reproducible synthetic fixtures
@@ -445,6 +493,7 @@ def generate_corpus() -> JsonObject:
                 "playlist_ids": [],
             },
             "nochannel": {"channel_id": None, "liked_video_ids": [], "subscriptions": [], "playlist_ids": []},
+            "big": _big_profile(channels, default_channel),
         },
     }
 
