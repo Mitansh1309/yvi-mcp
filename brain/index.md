@@ -38,6 +38,8 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 
 ## Summaries
 
+- [[local-check]]: the local-check skill, three-OS CI and the coverage gate
+
 - [[tool-catalogue]]: every tool, resource and prompt (links to docs/tool-reference.md)
 
 ## Reviews

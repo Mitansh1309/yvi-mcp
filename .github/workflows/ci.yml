@@ -32,6 +32,8 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    env:
+      YVI_GATE_DAY: "8" # B11 coverage gate day; raise it with each day's gate (Day 9: 80% + critical modules)
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -39,7 +41,7 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run pytest --cov=yvi_mcp --cov-report=json --cov-report=term
-      # From Day 8: coverage gate (B11). Runs only once the script exists.
+      # From Day 8: coverage gate (B11), for the day in YVI_GATE_DAY. Runs only once the script exists.
       - name: Coverage gate
         run: |
           if [ -f scripts/check_coverage.py ]; then uv run python scripts/check_coverage.py; else echo "check_coverage.py not present yet - skipped"; fi
@@ -64,6 +66,22 @@ jobs:
         run: if [ -f scripts/gen_tool_reference.py ]; then uv run python scripts/gen_tool_reference.py --check; else echo "SKIP gen_tool_reference.py"; fi
       - name: Traceability (from Day 9)
         run: if [ -f scripts/gen_traceability.py ]; then uv run python scripts/gen_traceability.py --check; else echo "SKIP gen_traceability.py"; fi
+
+  local-check:
+    # SK-2, NFR-QUAL-4: build, test, start the stdio server, fetch a video and shut down, on all three OS.
+    name: local-check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv run --locked python skills/local-check/scripts/local_check.py --mode fixture
 
   secrets:
     runs-on: ubuntu-latest
