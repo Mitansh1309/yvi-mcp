@@ -29,6 +29,14 @@ LANGUAGE_NAMES: dict[str, str] = {
 LANGUAGE_CODES: frozenset[str] = frozenset(LANGUAGE_NAMES.values())
 
 
+def supported_languages() -> str:
+    """The supported language names, one per code, for error hints: ``"Bengali, Chinese, English, ..."``."""
+    first_name: dict[str, str] = {}
+    for name, code in LANGUAGE_NAMES.items():
+        first_name.setdefault(code, name)
+    return ", ".join(sorted(name.title() for name in first_name.values()))
+
+
 def normalize_language(value: str | None) -> str | None:
     """Return the ISO 639-1 code for a language name, alias or code, or None if it is not known.
 
