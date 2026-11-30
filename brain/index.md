@@ -42,6 +42,8 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 
 - [[tool-catalogue]]: every tool, resource and prompt (links to docs/tool-reference.md)
 
+- [[traceability]]: the requirement matrix, inspection records and the coverage gate
+
 ## Reviews
 
 - [[security-review]]: Day 8 security suite and the two findings it fixed

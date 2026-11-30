@@ -13,3 +13,4 @@ One row per brain skill run. Newest at the bottom.
 | 2026-11-29 | manual | MS | [[tool-catalogue]] | Generated tool reference, catalogue test and Day 7 tools |
 | 2026-11-29 | manual | PK | [[security-review]] | Security suite, two findings fixed (key in library logs, unbounded text) |
 | 2026-11-29 | manual | MS | [[local-check]] | local-check skill, 3-OS CI job, coverage gate |
+| 2026-11-30 | manual | MS | [[traceability]] | Traceability generator, inspection records, coverage gate 80/90 |
