@@ -170,9 +170,11 @@ def find_similar_channels(ctx: AppContext, channel_ref: str, max_results: int = 
         )
         for rank, (score, candidate, cand_vec, contributions) in enumerate(scored[:max_results], start=1)
     ]
-    warnings = (
-        [f"Only {len(items)} of {max_results} requested channels were available."]
-        if len(items) < max_results
-        else []
-    )
+    warnings = []
+    if seed.uploads_per_30_days is None:
+        warnings.append(
+            "No recent public uploads were available for the seed channel. The seed uses channel metadata."
+        )
+    if len(items) < max_results:
+        warnings.append(f"Only {len(items)} of {max_results} requested channels were available.")
     return SimilarChannelsResult(seed=ChannelView.from_channel(channel), items=items, warnings=warnings)
