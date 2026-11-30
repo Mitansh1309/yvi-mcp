@@ -145,3 +145,18 @@ def test_estimator_table(tool, params, expected):
 def test_estimator_unknown_tool():
     with pytest.raises(ValueError):
         estimate("delete_everything", {})
+
+
+@pytest.mark.req("FR-7.3", "IR-4")
+@pytest.mark.parametrize(("mode", "suggests_fixture"), [("fixture", False), ("live", True)])
+def test_hint_suggests_fixture_mode_only_outside_it(tmp_path, mode, suggests_fixture):
+    """Flagged in SK-1 eval case 3: telling a fixture-mode user to "use fixture mode" is no help."""
+    settings = Settings(_env_file=None, mode=mode, data_dir=tmp_path, budget_search=0)
+    guard = QuotaGuard(Ledger(settings, clock=FixedClock(NOW)), local_tz=IST)
+    with pytest.raises(YviError) as info:
+        guard.require(Estimate(units=1, search=1))
+    hint = info.value.hint
+    assert ("YVI_MODE=fixture" in hint) is suggests_fixture
+    assert hint.startswith("Wait for the daily reset")
+    if not suggests_fixture:
+        assert "YVI_BUDGET_SEARCH" in hint

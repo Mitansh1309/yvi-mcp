@@ -50,6 +50,36 @@ def hash_id(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()[:12]
 
 
+_REDACTING = "_yvi_redacting"
+
+
+def install_record_redaction() -> None:
+    """Redact secrets in every log record as it is created, from any logger in the process (NFR-SEC-1).
+
+    A filter on a logger does not see records from its child loggers (``httpcore.http11``,
+    ``urllib3.connectionpool``), and the MCP SDK adds its stderr handler after start-up. Redacting at record
+    creation covers every logger and every handler, including ones added later. Idempotent.
+    """
+    previous = logging.getLogRecordFactory()
+    if getattr(previous, _REDACTING, False):
+        return
+
+    def factory(*args, **kwargs) -> logging.LogRecord:
+        record = previous(*args, **kwargs)
+        try:
+            message = record.getMessage()
+        except Exception:  # noqa: BLE001 - malformed args: logging reports those itself when it emits
+            return record
+        redacted = redact(message)
+        if redacted != message:  # touch only records that held a secret
+            record.msg = redacted
+            record.args = None
+        return record
+
+    setattr(factory, _REDACTING, True)
+    logging.setLogRecordFactory(factory)
+
+
 class RedactFilter(logging.Filter):
     """Masks secrets in the message, its arguments and the structured fields."""
 
@@ -97,7 +127,8 @@ class JsonFormatter(logging.Formatter):
 
 
 def configure_logging(settings: Settings) -> logging.Logger:
-    """Set up the ``yvi_mcp`` logger. Safe to call more than once."""
+    """Set up the ``yvi_mcp`` logger and redaction for every logger. Safe to call more than once."""
+    install_record_redaction()
     logger = logging.getLogger(LOGGER_NAME)
     for handler in list(logger.handlers):
         logger.removeHandler(handler)

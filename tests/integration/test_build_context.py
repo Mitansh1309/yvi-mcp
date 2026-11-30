@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 import yvi_mcp.transports.fixture as fixture_module
-from yvi_mcp.config import Settings
+from yvi_mcp.config import Settings, load_weights
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.providers.base import FixedClock
 from yvi_mcp.server.context import AppContext, build_context
@@ -48,7 +48,7 @@ def test_chain_records_one_unit_per_request(tmp_path):
     videos = ctx.provider.videos(["LA000000001"])
     assert videos[0].title == "Eigenvalues and eigenvectors, visually"
     assert ctx.ledger.usage() == {"units": 1, "search": 0}
-    assert ctx.weights["video"]["text_cos"] == 0.55
+    assert ctx.weights == load_weights()
 
 
 @pytest.mark.req("CON-8")

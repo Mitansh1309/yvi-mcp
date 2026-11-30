@@ -35,6 +35,15 @@ def format_local(moment: datetime, local_tz: tzinfo | None = None) -> str:
     return f"{local:%H:%M} {tz_abbreviation(local)}".strip()
 
 
+def _budget_hint(mode: str) -> str:
+    """What the user can do; suggests fixture mode only to someone who is not already in it."""
+    hint = "Wait for the daily reset or ask for fewer results"
+    if mode == "fixture":
+        budgets = "YVI_BUDGET_UNITS / YVI_BUDGET_SEARCH"
+        return f"{hint}, or raise {budgets} in .env (fixture mode uses no real quota)."
+    return f"{hint}, or use fixture mode (YVI_MODE=fixture)."
+
+
 class QuotaGuard:
     def __init__(
         self,
@@ -70,7 +79,7 @@ class QuotaGuard:
         raise YviError(
             ErrorCode.QUOTA_BUDGET_INSUFFICIENT,
             message,
-            hint="Wait for the daily reset, ask for fewer results, or use fixture mode (YVI_MODE=fixture).",
+            hint=_budget_hint(self.settings.mode),
             details={
                 "estimate": wanted,
                 "remaining": remaining,
