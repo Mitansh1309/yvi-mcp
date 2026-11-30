@@ -7,6 +7,7 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 
 - [[yvi-mcp]]: project map of content
 - [[project-statement-summary]]: scope, features and ownership
+- [[failure-modes]]: how each platform failure reaches the user, and the tests that prove it
 
 ## Requirements
 
