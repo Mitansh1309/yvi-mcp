@@ -6,6 +6,9 @@
 - Retries ``backendError``, HTTP 5xx, 429 and rate limits up to 3 times (0.5 s x 2^n + up to 0.25 s jitter).
   ``quotaExceeded`` is never retried.
 - Errors never include the URL, query string or headers, so the key and token cannot leak.
+- httpx logs every request URL (with ``key=``) at INFO, and the MCP SDK sends root logs to stderr, which
+  clients save to files. Importing this module installs ``install_record_redaction``, which masks secrets in
+  every log record of the process, whichever logger made it and whichever handler prints it (NFR-SEC-1).
 """
 
 # Owner: PK, Day 3
@@ -21,12 +24,14 @@ import httpx
 
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
+from yvi_mcp.logging_setup import install_record_redaction
 from yvi_mcp.providers.base import ApiCall
 from yvi_mcp.providers.errors import map_api_error, network_error
 
 BASE_URL = "https://www.googleapis.com/youtube/v3"
 MAX_RETRIES = 3
 RETRY_REASONS = {"backendError", "rateLimitExceeded", "userRateLimitExceeded"}
+install_record_redaction()  # httpx/httpcore/urllib3 log request URLs, and ours carry key= (NFR-SEC-1)
 
 
 class Credentials(Protocol):
