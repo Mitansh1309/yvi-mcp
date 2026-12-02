@@ -24,6 +24,8 @@ description: Tidy the YVI-MCP second brain. Moves inbox notes into the PARA fold
    so moving a file does not break them.
 5. Update `brain/index.md` so it links every note, in the right section.
 6. Append one row per change to `brain/log.md`: date, `brain-refine`, author, the notes touched, what changed.
+   Write the names of deleted or renamed notes in backticks, not as `[[links]]`: the validator checks links in the
+   log too, so a link to a note that no longer exists breaks it.
 7. Run `uv run python scripts/validate_brain.py` and fix every problem it reports.
 8. Commit, push and open a pull request. Never push straight to `main`.
 
