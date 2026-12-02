@@ -57,7 +57,7 @@ async def test_operation_stays_within_table_7_budget(
             assert data["inserted"] == 10 and data["quota"]["units"] == 550
 
 
-@pytest.mark.req("NFR-PERF-6", "SK-1.3", "FR-5.10")
+@pytest.mark.req("NFR-PERF-6", "SK-1.3", "SK-1.5", "FR-5.10")
 async def test_full_skill_flow_respects_search_read_and_creation_budgets(settings_fixture, client_for):
     async with client_for(settings_fixture) as (client, ctx):
         details = await _measured_call(client, ctx, "get_video_details", {"refs": [_SEED]})

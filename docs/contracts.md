@@ -632,7 +632,7 @@ differs.
 | Pasta cooking (PC) | 26 Howto & Style | en | 3 | 30 |
 | Guitar chords (GC) | 10 Music | en | 3 | 30 |
 | Indian history (IH) | 27 | 50% hi, 50% en | 3 | 30 |
-| Mixed / edge (XX) | mixed | mixed | 2 | 20 + edge cases |
+| Mixed / edge (XX) | mixed | mixed | 2 with uploads, 1 without | 20 + edge cases |
 
 **Generation rules.**
 
@@ -657,6 +657,8 @@ differs.
 - `NOEMBED0001` (not embeddable)
 - `LONGVID0001` (`P1DT1H`)
 - `SHORTS00001` (`PT45S`)
+
+The mixed-topic edge channel `@empty_channel` has descriptive metadata and zero uploads.
 
 **"me" profiles** (`corpus.me[profile]`):
 
