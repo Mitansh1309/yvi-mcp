@@ -31,4 +31,4 @@ In the term order `(matrix, eigenvalue, vector)`, the raw weighted vectors are `
 
 ## Related
 
-[[youtube-api-methods]] supplies the metadata used in the [project's scoring rules](../../docs/contracts.md#b9-algorithms-all-deterministic).
+[[youtube-api-methods]] supplies the metadata used in the [project's scoring rules](../../docs/contracts.md#b9-algorithms-all-deterministic). [[0004-similarity-weights]]

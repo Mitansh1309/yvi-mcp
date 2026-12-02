@@ -22,4 +22,4 @@ sources: ["https://modelcontextprotocol.io/specification/2025-11-25/client/elici
 - A successful write clears cached personal data, so `youtube://me/playlists` shows the new playlist immediately.
 
 ## Related
-[[mcp-elicitation]] [[fr5-selection-algorithm]] [[oauth-flow]] [[cache-policy]] [[tool-descriptions]]
+[[mcp-elicitation]] [[fr5-selection-algorithm]] [[oauth-flow]] [[cache-policy]] [[tool-descriptions]] [[0007-mcp-revision-and-confirmation]]

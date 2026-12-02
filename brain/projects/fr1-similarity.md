@@ -37,4 +37,4 @@ The first result shares the terms `rank`, `span`, and `linear`. It also matches 
 
 ## Related
 
-[[tfidf-cosine]] [[synthetic-corpus-design]] [[fixture-transport]]
+[[tfidf-cosine]] [[synthetic-corpus-design]] [[fixture-transport]] [[0004-similarity-weights]]

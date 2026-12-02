@@ -34,4 +34,4 @@ sources: ["skills/video-to-playlist/SKILL.md", "src/yvi_mcp/services/playlist_an
 
 ## Related
 
-[[agent-skills-format]] [[fr5-plan-lifecycle]] [[fr5-creation-safety]]
+[[agent-skills-format]] [[fr5-plan-lifecycle]] [[fr5-creation-safety]] [[0007-mcp-revision-and-confirmation]]

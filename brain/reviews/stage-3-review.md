@@ -72,4 +72,4 @@ sources: ["docs/daily/day-05.md", "docs/security.md", "skills/video-to-playlist/
 
 ## Related
 
-[[sk1-eval-d08]] [[security-review]] [[fr5-selection-algorithm]] [[fr5-creation-safety]] [[skill-testing]]
+[[sk1-eval-d08]] [[security-review]] [[fr5-selection-algorithm]] [[fr5-creation-safety]] [[skill-testing]] [[0012-branching-and-merge]]

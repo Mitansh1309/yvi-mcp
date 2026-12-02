@@ -24,4 +24,4 @@ sources: ["https://modelcontextprotocol.io/specification", "https://github.com/m
 - Testing without a real client: the SDK has an in-memory client/server pair, and MCP Inspector (`npx @modelcontextprotocol/inspector`) gives a UI for manual checks.
 
 ## Related
-[[mcp-python-sdk-v1-vs-v2]]
+[[mcp-python-sdk-v1-vs-v2]] [[0005-stdio-only]]
