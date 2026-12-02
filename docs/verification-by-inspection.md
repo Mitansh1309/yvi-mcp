@@ -2,9 +2,10 @@
 
 Requirements that an automated test cannot verify on its own: constraints, assumptions, dependencies, process
 rules and live or client-side behaviour. Each row gives the method, the evidence a reviewer can open, and the
-status. `scripts/gen_traceability.py` reads the first column, so every ID listed here counts as covered in
-[traceability.md](traceability.md). Rows marked **Pending** have their evidence scheduled for a later day; they
-are updated when it lands.
+status. `scripts/gen_traceability.py` reads the Req and Status columns: every ID listed here counts as covered in
+[traceability.md](traceability.md), which shows the status of each record and lists every **Partial** and
+**Pending** row as outstanding evidence. A status must start with Verified, Partial or Pending, or `--check`
+fails. Rows marked **Pending** have their evidence scheduled for a later day; they are updated when it lands.
 
 Methods: **Inspection** (reading code, configuration, documents or history), **Demonstration** (running the
 product, a client or a workflow and recording the result). Facts below were checked on Day 9 (2026-11-30)
