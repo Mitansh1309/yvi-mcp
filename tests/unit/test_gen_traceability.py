@@ -200,9 +200,61 @@ def test_check_passes_when_every_id_is_covered_and_the_file_is_current(repo, cap
     assert gt.main([], root=repo) == 0
     assert gt.main(["--check"], root=repo) == 0
     text = (repo / "docs" / "traceability.md").read_text(encoding="utf-8")
-    assert "**10 requirements: 6 verified by tests, 4 by inspection only, 0 uncovered.**" in text
+    summary = (
+        "6 verified by tests, 4 by inspection records only (4 verified, 0 partial, 0 pending), 0 uncovered"
+    )
+    assert f"**10 requirements: {summary}.**" in text
+    assert "**Outstanding inspection evidence (0):** none." in text
     assert "| FR-1.1 | `unit/test_fake.py`: test_one | #5 |" in text
-    assert "OK (10 requirements covered)" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "OK (10 requirements covered)" in out and "Outstanding" not in out
+
+
+def _row(text: str, requirement: str) -> str:
+    return next(line for line in text.splitlines() if line.startswith(f"| {requirement} |"))
+
+
+@pytest.mark.req("SE-5")
+def test_partial_and_pending_records_are_shown_counted_and_listed_as_outstanding(repo, capsys):
+    rows = (
+        "| FR-1.3 | Demonstration | live run | Pending (PK, Day 10) | PK |\n"
+        "| FR-2.1 | Inspection | x | Partial: 2 of 3 records | MS |\n"
+        "| TQ-1 | Inspection | x | Pending: evals | SH |\n"  # TQ-1 also has tests
+    )
+    (repo / "docs" / "verification-by-inspection.md").write_text(INSPECTION + rows, encoding="utf-8")
+    assert gt.main([], root=repo) == 0
+    assert gt.main(["--check"], root=repo) == 0  # recorded counts as covered; the evidence is still listed
+    out = capsys.readouterr().out
+    assert "Outstanding inspection evidence (3): FR-1.3 (Pending), FR-2.1 (Partial), TQ-1 (Pending)" in out
+    text = (repo / "docs" / "traceability.md").read_text(encoding="utf-8")
+    assert "4 by inspection records only (2 verified, 1 partial, 1 pending), 0 uncovered" in text
+    assert (
+        "**Outstanding inspection evidence (3):** FR-1.3 (Pending), FR-2.1 (Partial), TQ-1 (Pending)." in text
+    )
+    assert _row(text, "FR-1.3").endswith("| [Pending](verification-by-inspection.md) |")
+    assert _row(text, "FR-2.1").endswith("| [Partial](verification-by-inspection.md) |")
+    assert _row(text, "CON-1").endswith("| [Verified](verification-by-inspection.md) |")
+    assert "[yes]" not in text
+
+
+@pytest.mark.req("SE-5")
+def test_the_weaker_status_wins_when_two_rows_cover_an_id(repo):
+    rows = "| FR-1.3 | Demonstration | x | Pending | PK |\n| FR-1 | Inspection | x | Verified | MS |\n"
+    (repo / "docs" / "verification-by-inspection.md").write_text(INSPECTION + rows, encoding="utf-8")
+    _, trace = gt.build(repo)
+    assert trace.inspected["FR-1.3"] == "Pending"  # the parent's Verified row does not hide it
+    assert trace.inspected["FR-1.1"] == "Verified"
+
+
+@pytest.mark.req("SE-5")
+def test_check_fails_on_an_unknown_inspection_status(repo, capsys):
+    rows = "| FR-1.3 | Inspection | x | Done | MS |\n| FR-2.1 | Inspection | x | Verified | MS |\n"
+    (repo / "docs" / "verification-by-inspection.md").write_text(INSPECTION + rows, encoding="utf-8")
+    gt.main([], root=repo)
+    assert gt.main(["--check"], root=repo) == 1
+    assert (
+        "FR-1.3 has status 'Done'; it must start with Pending, Partial, Verified." in capsys.readouterr().out
+    )
 
 
 @pytest.mark.req("SE-5")

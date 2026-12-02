@@ -12,16 +12,21 @@ Sources:
     git log                             commit subjects ending in ``[IDs]``, and the PR that merged each
                                         commit (from its "Merge pull request #N" commit)
     brain/**/*.md                       the ``requirements:`` list in each note's frontmatter (not templates/)
-    docs/verification-by-inspection.md  the first column of its table
+    docs/verification-by-inspection.md  the Req and Status columns of its table
 
 A parent ID covers its sub-IDs both ways: a test marked ``SK-1.3`` covers ``SK-1``, and a note or commit
 tagged ``FR-7`` is listed for every ``FR-7.x``. Commit tags such as ``FR-3.1–3.8`` and ``NFR-SEC-1,2,5``
 are expanded.
 
-``--check`` fails when an ID has neither a test nor an inspection entry, or when the Req, Tests, Brain
-notes or Inspection columns of docs/traceability.md differ from a fresh run. The Commits/PRs column is
-regenerated but not compared: it comes from git history, which changes with every merge to main and is
-absent in CI's shallow clones.
+Each inspection row's Status starts with Verified, Partial or Pending. The matrix shows that status, the
+summary counts the three separately, and rows that are not yet Verified are listed as outstanding
+evidence, so an inspection record is never presented as verified before its evidence exists.
+
+``--check`` fails when an ID has neither a test nor an inspection entry, when an inspection status is not
+one of the three, or when the Req, Tests, Brain notes or Inspection columns of docs/traceability.md differ
+from a fresh run. Partial and Pending rows count as recorded but are printed as outstanding. The
+Commits/PRs column is regenerated but not compared: it comes from git history, which changes with every
+merge to main and is absent in CI's shallow clones.
 """
 
 # Owner: MS, Day 9
@@ -52,6 +57,7 @@ _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _TAGS = re.compile(r"\[([^\[\]]+)\]\s*$")
 _PR_MERGE = re.compile(r"Merge pull request #(\d+)")
 _INSPECTION_ROW = re.compile(r"^\|\s*(" + _ID + r")\s*\|")
+STATUSES = ("Pending", "Partial", "Verified")  # worst first: an ID with two rows shows the weaker one
 
 
 @dataclass
@@ -59,7 +65,8 @@ class Trace:
     tests: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))  # id -> node ids
     commits: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))  # id -> "#12" or hash
     notes: dict[str, set[str]] = field(default_factory=lambda: defaultdict(set))  # id -> note stems
-    inspected: set[str] = field(default_factory=set)
+    inspected: dict[str, str] = field(default_factory=dict)  # id -> Verified, Partial or Pending
+    bad_status: dict[str, str] = field(default_factory=dict)  # row ID -> status text that is none of those
 
 
 # ---- requirement IDs
@@ -212,8 +219,17 @@ def scan_inspection(root: Path, ids: Sequence[str], trace: Trace) -> None:
     if not path.exists():
         return
     for line in path.read_text(encoding="utf-8").splitlines():
-        if match := _INSPECTION_ROW.match(line.strip()):
-            trace.inspected.update(resolve(match[1], ids))
+        if not (match := _INSPECTION_ROW.match(line.strip())):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        words = cells[3].split() if len(cells) > 3 else []
+        status = words[0].rstrip(":,.;") if words else ""
+        if status not in STATUSES:
+            trace.bad_status[match[1]] = status
+            continue
+        for requirement in resolve(match[1], ids):
+            previous = trace.inspected.get(requirement, status)
+            trace.inspected[requirement] = min(previous, status, key=STATUSES.index)
 
 
 def build(root: Path = ROOT) -> tuple[list[str], Trace]:
@@ -245,10 +261,22 @@ def uncovered(ids: Sequence[str], trace: Trace) -> list[str]:
     return [i for i in ids if not trace.tests.get(i) and i not in trace.inspected]
 
 
+def outstanding(ids: Sequence[str], trace: Trace) -> list[str]:
+    """IDs whose inspection evidence is not yet complete (Partial or Pending), in requirements order."""
+    return [i for i in ids if trace.inspected.get(i, "Verified") != "Verified"]
+
+
+def _outstanding_text(ids: Sequence[str], trace: Trace) -> str:
+    return ", ".join(f"{i} ({trace.inspected[i]})" for i in outstanding(ids, trace))
+
+
 def render(ids: Sequence[str], trace: Trace) -> str:
     missing = uncovered(ids, trace)
     tested = sum(1 for i in ids if trace.tests.get(i))
-    inspected_only = sum(1 for i in ids if not trace.tests.get(i) and i in trace.inspected)
+    only = [i for i in ids if not trace.tests.get(i) and i in trace.inspected]
+    counts = {s: sum(1 for i in only if trace.inspected[i] == s) for s in STATUSES}
+    split = f"{counts['Verified']} verified, {counts['Partial']} partial, {counts['Pending']} pending"
+    pending = outstanding(ids, trace)
     lines = [
         "# Traceability matrix",
         "",
@@ -258,8 +286,13 @@ def render(ids: Sequence[str], trace: Trace) -> str:
         "list `requirements:`, and inspection records are in",
         "[verification-by-inspection.md](verification-by-inspection.md).",
         "",
-        f"**{len(ids)} requirements: {tested} verified by tests, {inspected_only} by inspection only, "
-        f"{len(missing)} uncovered.**",
+        f"**{len(ids)} requirements: {tested} verified by tests, {len(only)} by inspection records only "
+        f"({split}), {len(missing)} uncovered.**",
+        "",
+        "The Inspection column shows each record's status. **Partial** and **Pending** records count as",
+        "covered for `--check`, but their evidence is not complete yet.",
+        "",
+        f"**Outstanding inspection evidence ({len(pending)}):** {_outstanding_text(ids, trace) or 'none'}.",
         "",
         "| Req | Tests | Commits/PRs | Brain notes | Inspection |",
         "|---|---|---|---|---|",
@@ -267,7 +300,8 @@ def render(ids: Sequence[str], trace: Trace) -> str:
     for requirement in ids:
         commits = ", ".join(sorted(trace.commits.get(requirement, ()), key=_pr_key))
         notes = ", ".join(f"[[{n}]]" for n in sorted(trace.notes.get(requirement, ())))
-        inspection = "[yes](verification-by-inspection.md)" if requirement in trace.inspected else ""
+        status = trace.inspected.get(requirement)
+        inspection = f"[{status}](verification-by-inspection.md)" if status else ""
         tests = _tests_cell(trace.tests.get(requirement, ()))
         lines.append(f"| {requirement} | {tests} | {commits} | {notes} | {inspection} |")
     return "\n".join(lines) + "\n"
@@ -306,12 +340,20 @@ def main(argv: Sequence[str] | None = None, root: Path = ROOT) -> int:
             f"Add @pytest.mark.req(...) to the test that verifies each, or a row in {INSPECTION.as_posix()}."
         )
         failed = True
+    for row, status in trace.bad_status.items():
+        print(
+            f"{INSPECTION.as_posix()}: {row} has status {status or '(empty)'!r}; "
+            f"it must start with {', '.join(STATUSES)}."
+        )
+        failed = True
     current = output.read_text(encoding="utf-8") if output.exists() else ""
     if _comparable(current) != _comparable(text):
         print(f"{OUTPUT.as_posix()} is out of date: run uv run python scripts/gen_traceability.py")
         failed = True
     if not failed:
         print(f"gen_traceability: OK ({len(ids)} requirements covered)")
+    if remaining := outstanding(ids, trace):
+        print(f"Outstanding inspection evidence ({len(remaining)}): {_outstanding_text(ids, trace)}")
     return 1 if failed else 0
 
 
