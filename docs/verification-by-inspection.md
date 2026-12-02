@@ -9,7 +9,8 @@ fails. Rows marked **Pending** have their evidence scheduled for a later day; th
 
 Methods: **Inspection** (reading code, configuration, documents or history), **Demonstration** (running the
 product, a client or a workflow and recording the result). Facts below were checked on Day 9 (2026-11-30)
-against `main` at `e286173`.
+against `main` at `e286173`, and rechecked after #44, #43 and #45 merged (`f5fc847`): test and PR counts and the
+brain skill, Stage 3 and defect-log evidence.
 
 | Req | Method | Evidence | Status | By |
 |---|---|---|---|---|
@@ -27,10 +28,10 @@ against `main` at `e286173`.
 | SK-1.1 | Demonstration | Evaluation case 1 passes only if the summary is at most 120 words and says it is based on the title, description and chapters (`skills/video-to-playlist/evals/cases.md`); result: Pass (`results-D08.md`). | Verified | SH |
 | SK-1.2 | Demonstration | Evaluation case 5 (no duration given): the skill asked "How long should the playlist be?" before calling `plan_playlist`. Case 1: it asked before defaulting the language. Results in `results-D08.md`. | Verified | SH |
 | SK-1.4 | Demonstration | Evaluation case 4 (private seed) stops at step 1 and names `NOT_FOUND` (passed after the fix in defect-log #12); case 3 stops at step 2 with `QUOTA_BUDGET_INSUFFICIENT`. `SKILL.md` forbids retrying a write. | Verified | SH |
-| SK-3 | Demonstration | brain-ingest evaluation cases and results (`skills/brain-ingest/evals/`), SH's Day 9 work. | Pending (SH, Day 9) | SH |
-| SK-4 | Demonstration | brain-refine evaluation cases and results (`skills/brain-refine/evals/`), plus the whole-vault refine PR (SB-5), SH's Day 9 work. | Pending (SH, Day 9) | SH |
-| SK-5 | Demonstration | brain-query evaluation cases and results (`skills/brain-query/evals/`), SH's Day 9 work. | Pending (SH, Day 9) | SH |
-| SK-7 | Inspection | video-to-playlist: 5 cases, 5/5 pass in Claude Desktop (`results-D08.md`), including a declined confirmation (case 2) and a quota-insufficient case (case 3). Brain skills: Day 9 (SK-3 to SK-5). local-check is verified by its unit tests and the three-OS CI job (SK-2) and has no separate evaluation set. | Partial: brain skill evals pending (SH, Day 9) | SH |
+| SK-3 | Demonstration | brain-ingest evaluation, 3 cases (a URL, a file, pasted text): 3/3 pass (`skills/brain-ingest/evals/cases.md`, `results-D09.md`, #45). | Verified | SH |
+| SK-4 | Demonstration | brain-refine evaluation, 3 cases (a duplicate, a broken link, an inbox move): 3/3 pass, case 2 after a fix to the skill (defect-log row 20) (`skills/brain-refine/evals/`, #45). The whole-vault refine PR (SB-5, `d09/sh-brain-refine`) has not been opened yet. | Partial: whole-vault refine PR pending (SH, Day 9) | SH |
+| SK-5 | Demonstration | brain-query evaluation, 3 cases (a known fact with citations, an unknown fact, an ADR skeleton): 3/3 pass (`skills/brain-query/evals/`, #45). | Verified | SH |
+| SK-7 | Inspection | video-to-playlist: 5 cases, 5/5 pass in Claude Desktop (`results-D08.md`), including a declined confirmation (case 2) and a quota-insufficient case (case 3). brain-ingest, brain-refine and brain-query: 3 cases each, 9/9 pass (`results-D09.md`, #45). local-check (SK-2) has no evaluation set; it is checked by its unit tests and the three-OS CI job. | Partial: local-check has no evaluation set (MS) | SH |
 | NFR-PERF-2 | Demonstration | Live p95 on a cold cache for the four heavy tools, 3 runs each (`live_smoke.py --oauth --perf`), recorded in `docs/test-report-live.md`. | Pending (PK, Day 10) | PK |
 | NFR-QUAL-1 | Inspection | Layered design (MCP interface → services → provider) in `docs/architecture.md`; YouTube is reached only through the `YouTubeProvider` protocol (`providers/base.py`) and writes only from `services/playlist_creator.py` (`security/test_write_path_audit.py`). The `lint` CI job runs `ruff check` and `ruff format --check` on every PR. | Verified | MS |
 | NFR-QUAL-4 | Demonstration | The `local-check` CI job runs the server unmodified on ubuntu-latest, macos-latest and windows-latest; all three passed on PR #42 and on `main` after it. | Verified | MS |
@@ -38,16 +39,16 @@ against `main` at `e286173`.
 | NFR-QUAL-6 | Demonstration | Errors: every `YviError` carries a next step (`unit/test_error_hints.py`, IR-4). Setup time: a member who did not write the README sets up from it, timed, in `docs/test-report-live.md`. | Pending: setup-time test (PK and SS, Day 10) | PK |
 | NFR-BR-1 | Inspection | Attribution and links: every summary says the data is from YouTube and links each item to youtube.com (IR-6, `unit/test_formatting.py`). Storage limits: cache lifetimes and purge (CON-9, FR-7.7, `unit/test_cache_store.py`, `security/test_logout_purge.py`). | Verified | PK |
 | NFR-BR-2 | Inspection | `live.yml` runs only on schedule or manual dispatch, with `YVI_BUDGET_SEARCH=5` and `YVI_BUDGET_UNITS=500`; PR CI never calls the live API (B13). | Verified | PK |
-| NFR-BR-3 | Inspection | Every change reached `main` through a pull request (see CON-10). 32 of the 39 merged PRs have an approving review on GitHub. #2, #3, #5, #8, #11 and #13 (Days 1–3) were merged without a recorded approval, and #39 was merged after its review's requested changes were made, without a new approval. | Partial: 7 PRs without a recorded approval | MS |
+| NFR-BR-3 | Inspection | Every change reached `main` through a pull request (see CON-10). 35 of the 42 merged PRs have an approving review on GitHub. #2, #3, #5, #8, #11 and #13 (Days 1–3) were merged without a recorded approval, and #39 was merged after its review's requested changes were made, without a new approval. | Partial: 7 PRs without a recorded approval | MS |
 | NFR-BR-4 | Inspection | Secrets live only in `.env` (git-ignored) and the `YVI_API_KEY` repository secret. `AGENTS.md` rule 5 forbids printing, logging or committing them. gitleaks scans every PR, and `security/test_secrets.py` scans `tests/`, data and `brain/` (where session notes are kept) for keys, tokens and e-mail addresses: none found. | Verified | PK |
-| TQ-1 | Inspection | `tests/unit/`: 637 tests on `main` at `e286173`, run by the `test` CI job on every PR. Levels and tools in `docs/test-plan.md`. | Verified | MS |
-| TQ-2 | Inspection | `tests/integration/`: 235 tests (services over the real transport chain with the fixture API, cache, ledger, token store). | Verified | MS |
+| TQ-1 | Inspection | `tests/unit/`: 683 tests on `main` after the Day 9 PRs, run by the `test` CI job on every PR. Levels and tools in `docs/test-plan.md`. | Verified | MS |
+| TQ-2 | Inspection | `tests/integration/`: 281 tests (services over the real transport chain with the fixture API, cache, ledger, token store). | Verified | MS |
 | TQ-3 | Inspection | `tests/e2e/`: 105 tests through an MCP client session, covering every tool, resource and prompt (`e2e/test_tool_catalogue.py`). | Verified | MS |
 | TQ-SEC | Inspection | `tests/security/`: 58 tests (scopes, token storage, secret scan, schema fuzzing, prompt injection, PII scan, purge, telemetry), mapped to each NFR-SEC ID in `docs/security.md`. | Verified | PK |
-| TQ-7 | Inspection | Skill evaluation results: `skills/video-to-playlist/evals/results-D08.md` (5/5); brain skills on Day 9. | Partial: brain skill evals pending (SH, Day 9) | SH |
+| TQ-7 | Inspection | Evaluation sets and results: video-to-playlist `results-D08.md` (5/5); brain-ingest, brain-refine, brain-query `results-D09.md` (3/3 each, #45). Missing: an evaluation set for local-check (SK-2). Results are summarised in the test report on Day 10. | Partial: local-check has no evaluation set (MS) | SH |
 | TQ-8 | Inspection | `docs/defect-log.md` lists every defect since Day 1 with its fix PR and regression test (#44). | Verified | PK |
 | SB-1 | Inspection | `validate_brain.py` (CI) requires every `[[wikilink]]` to resolve; notes list requirement IDs in `requirements:`, shown per ID in [traceability.md](traceability.md). | Verified | SH |
-| SB-2 | Inspection | Stage review notes in `brain/reviews/`. The Stage 3 review (`stage-3-review.md`) is SH's Day 9 work. No review notes were written at the end of Stages 1 and 2. | Partial: Stage 1 and 2 notes missing; Stage 3 pending (SH, Day 9) | SH |
+| SB-2 | Inspection | Stage review notes in `brain/reviews/`: the Stage 3 review is `stage-3-review.md` (#45). No review notes were written at the end of Stages 1 and 2. | Partial: Stage 1 and 2 notes missing | SH |
 | SB-3 | Inspection | `validate_skills.py` and `validate_adrs.py` (CI) require a resolving brain link in every SKILL.md and ADR; tested in `unit/test_validators.py`. | Verified | SH |
 | SB-4 | Inspection | `AGENTS.md` is at the repository root. | Verified | MS |
 | SB-5 | Inspection | Brain changes reach `main` only through pull requests (first-parent history, see CON-10); the whole-vault refine is its own PR (SH, Day 9). | Verified | SH |
