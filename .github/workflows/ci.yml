@@ -33,7 +33,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     env:
-      YVI_GATE_DAY: "8" # B11 coverage gate day; raise it with each day's gate (Day 9: 80% + critical modules)
+      YVI_GATE_DAY: "9" # B11 coverage gate day: 80% overall and 90% for the five critical modules from Day 9
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

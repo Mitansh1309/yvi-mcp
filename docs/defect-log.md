@@ -5,7 +5,8 @@ behaviour that broke a requirement after the code was written: in review, by CI,
 suite. Add a row in the same PR as the fix. "Found by" uses the member codes (MS, PK, SS, SH); where nobody
 recorded who noticed a defect, it is the member who fixed it.
 
-Test paths are under `tests/`. Rows 1–15 were collected from the `fix(...)` commits on `main` on Day 9.
+Test paths are under `tests/` unless a row gives a full path. Rows 1–15 were collected from the `fix(...)` commits on
+`main` on Day 9; rows 16–20 were found by the Day 9 negative tests and skill evaluations.
 
 | # | Date | Found by | Req | Description | Fix PR | Regression test |
 |---|---|---|---|---|---|---|
@@ -25,3 +26,7 @@ Test paths are under `tests/`. Rows 1–15 were collected from the `fix(...)` co
 | 14 | 2026-11-30 | SS | NFR-SEC-3 | Malformed `exclude_channel_ids` were accepted and silently excluded nothing | #39 | `e2e/test_similar_videos_tool.py::test_malformed_excluded_channel_id_is_invalid_input` |
 | 15 | 2026-11-30 | SH | FR-7.3, IR-4 | The `QUOTA_BUDGET_INSUFFICIENT` hint told a fixture-mode user to "use fixture mode" | #39 | `unit/test_guard.py::test_hint_suggests_fixture_mode_only_outside_it` |
 | 16 | 2026-11-30 | PK | FR-7.5, IR-4 | After YouTube answered `quotaExceeded`, the next search tool got `QUOTA_BUDGET_INSUFFICIENT` with the hint "raise YVI_BUDGET_*", which cannot help; it now gets `QUOTA_EXCEEDED` with the reset time | #44 | `unit/test_guard.py::test_exhausted_bucket_is_quota_exceeded_not_a_budget_problem`; `integration/test_negative_platform.py::test_quota_exceeded_mid_tool_marks_the_bucket_and_later_searches_fail_fast` |
+| 17 | 2026-11-30 | SH | FR-5.2 | A request with `max_video_minutes` below `min_video_minutes` was not rejected; it now gets `INVALID_INPUT` naming both fields | #45 | `integration/test_negative_curation.py::test_max_below_min_is_invalid` |
+| 18 | 2026-11-30 | SH | FR-5.2, IR-4 | An unknown language name was rejected with a hint that did not say which languages are supported; the hint now lists them | #45 | `integration/test_negative_curation.py::test_unknown_language_lists_the_supported_names` |
+| 19 | 2026-11-30 | SH | FR-5.7 | `analyse_playlist` analysed the plan of an expired `plan_id`; it now refuses with `CONFIRMATION_REQUIRED` | #45 | `integration/test_negative_curation.py::test_expired_plan_for_analyse_playlist` |
+| 20 | 2026-11-30 | SH | SK-4 | brain-refine logged a renamed note as a `[[link]]`, re-breaking the link it had just repaired (found by its evaluation); log rows now name removed or renamed notes in backticks | #45 | Eval case 2 in `skills/brain-refine/evals/cases.md` (results in `results-D09.md`) |
