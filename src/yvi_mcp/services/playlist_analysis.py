@@ -77,6 +77,12 @@ def _from_plan(ctx: AppContext, plan_id: str) -> PlaylistAnalysis:
         raise YviError(
             ErrorCode.NOT_FOUND, f"plan_id: plan {plan_id} not found", hint="call plan_playlist again"
         )
+    if plan.state == "expired":
+        raise YviError(
+            ErrorCode.CONFIRMATION_REQUIRED,
+            f"plan_id: plan {plan_id} has expired",
+            hint="call plan_playlist again",
+        )
     entries = [
         _Entry(item.video.duration_s, item.video.channel_id, item.video.category_name or UNKNOWN_CATEGORY)
         for item in plan.items

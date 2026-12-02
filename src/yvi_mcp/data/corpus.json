@@ -759,6 +759,39 @@
           "https://en.wikipedia.org/wiki/Education"
         ]
       }
+    },
+    "UCXX00000000000000000003": {
+      "brandingSettings": {
+        "channel": {
+          "keywords": "garden orbit sketch camera forest river weather map"
+        }
+      },
+      "contentDetails": {
+        "relatedPlaylists": {
+          "uploads": "UUXX00000000000000000003"
+        }
+      },
+      "id": "UCXX00000000000000000003",
+      "kind": "youtube#channel",
+      "snippet": {
+        "country": "IN",
+        "customUrl": "@empty_channel",
+        "defaultLanguage": "en",
+        "description": "Synthetic lessons and exercises for mixed topics.",
+        "publishedAt": "2019-01-01T12:00:00Z",
+        "title": "Mixed Topics Without Uploads"
+      },
+      "statistics": {
+        "hiddenSubscriberCount": false,
+        "subscriberCount": "0",
+        "videoCount": "0",
+        "viewCount": "0"
+      },
+      "topicDetails": {
+        "topicCategories": [
+          "https://en.wikipedia.org/wiki/Education"
+        ]
+      }
     }
   },
   "me": {
@@ -61441,7 +61474,8 @@
           "privacyStatus": "public"
         }
       }
-    ]
+    ],
+    "UUXX00000000000000000003": []
   },
   "playlists": {
     "PLSYNTH000001": {
@@ -61861,6 +61895,23 @@
       "snippet": {
         "channelId": "UCXX00000000000000000002",
         "channelTitle": "Mixed topics Lab 2",
+        "description": "Synthetic playlist for fixture tests.",
+        "publishedAt": "2019-01-01T12:00:00Z",
+        "title": "Uploads"
+      },
+      "status": {
+        "privacyStatus": "public"
+      }
+    },
+    "UUXX00000000000000000003": {
+      "contentDetails": {
+        "itemCount": 0
+      },
+      "id": "UUXX00000000000000000003",
+      "kind": "youtube#playlist",
+      "snippet": {
+        "channelId": "UCXX00000000000000000003",
+        "channelTitle": "Mixed Topics Without Uploads",
         "description": "Synthetic playlist for fixture tests.",
         "publishedAt": "2019-01-01T12:00:00Z",
         "title": "Uploads"

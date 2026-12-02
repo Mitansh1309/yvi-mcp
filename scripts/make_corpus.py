@@ -403,7 +403,9 @@ def generate_corpus() -> JsonObject:
 
     default_channel = _channel(DEFAULT_CHANNEL_ID, "Fixture Learner", "@fixture_learner", TOPICS["XX"], 0)
     empty_channel = _channel(EMPTY_CHANNEL_ID, "Fixture Empty Channel", "@fixture_empty", TOPICS["XX"], 0)
+    no_uploads = _channel(f"UCXX{3:020d}", "Mixed Topics Without Uploads", "@empty_channel", TOPICS["XX"], 0)
     channels.update({DEFAULT_CHANNEL_ID: default_channel, EMPTY_CHANNEL_ID: empty_channel})
+    channels[no_uploads["id"]] = no_uploads
 
     uploads = defaultdict(list)
     for video in videos.values():

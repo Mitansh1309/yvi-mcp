@@ -271,7 +271,7 @@ def test_budget_too_small_writes_nothing_and_keeps_the_token(make_ctx, monkeypat
     assert ctx.plan_store.validate(plan.plan_id, plan.confirmation_token).state == "planned"
 
 
-@pytest.mark.req("FR-5.13")
+@pytest.mark.req("FR-5.13", "CON-6")
 def test_no_channel_leaves_the_plan_valid(make_ctx):
     ctx = make_ctx(fixture_user="nochannel")
     plan = _plan(ctx)
