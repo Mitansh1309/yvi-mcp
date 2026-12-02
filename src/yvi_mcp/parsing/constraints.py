@@ -14,7 +14,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from yvi_mcp.errors import ErrorCode, YviError
-from yvi_mcp.parsing.languages import LANGUAGE_NAMES, normalize_language
+from yvi_mcp.parsing.languages import LANGUAGE_NAMES, normalize_language, supported_languages
 
 type Source = Literal["parsed", "structured", "default"]
 
@@ -270,9 +270,17 @@ def merge_constraints(parsed: ParsedConstraints, structured: dict) -> Interprete
             raise YviError(
                 ErrorCode.INVALID_INPUT,
                 f"language: unknown language {values['language']!r}",
-                hint="Give a language name such as Hindi or a two-letter code such as hi",
+                hint=f"Use one of: {supported_languages()}, or its two-letter code such as hi",
             )
         values["language"] = code
+
+    low, high = values["min_video_minutes"], values["max_video_minutes"]
+    if low is not None and high is not None and high < low:
+        raise YviError(
+            ErrorCode.INVALID_INPUT,
+            f"max_video_minutes ({high:g}) is less than min_video_minutes ({low:g})",
+            hint="Make max_video_minutes at least min_video_minutes, or leave one of them out",
+        )
 
     if not values["topic"]:
         raise YviError(

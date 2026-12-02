@@ -5,6 +5,7 @@ import pytest
 from yvi_mcp.config import Settings, load_quota_config
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.providers.base import ApiCall, FixedClock
+from yvi_mcp.providers.errors import QUOTA_HINT
 from yvi_mcp.quota.estimator import Estimate, estimate
 from yvi_mcp.quota.guard import QuotaGuard, format_local, tz_abbreviation
 from yvi_mcp.quota.ledger import Ledger
@@ -160,3 +161,20 @@ def test_hint_suggests_fixture_mode_only_outside_it(tmp_path, mode, suggests_fix
     assert hint.startswith("Wait for the daily reset")
     if not suggests_fixture:
         assert "YVI_BUDGET_SEARCH" in hint
+
+
+@pytest.mark.req("FR-7.5", "IR-4", "TQ-8")
+def test_exhausted_bucket_is_quota_exceeded_not_a_budget_problem(tmp_path):
+    # Regression (defect-log #16): after YouTube said quotaExceeded, the guard answered
+    # QUOTA_BUDGET_INSUFFICIENT and told the user to raise YVI_BUDGET_*, which cannot help.
+    ledger, guard = setup(tmp_path)
+    ledger.mark_exhausted("search")
+    with pytest.raises(YviError) as err:
+        guard.require(Estimate(units=2, search=1))
+    assert err.value.code is ErrorCode.QUOTA_EXCEEDED
+    assert err.value.hint == QUOTA_HINT
+    assert "YVI_BUDGET" not in str(err.value)
+    assert "Resets 13:30 IST" in err.value.message
+    assert err.value.details["bucket"] == "search"
+    assert err.value.details["sent"] is False
+    guard.require(Estimate(units=5))  # the units bucket is not exhausted, so it still works
