@@ -31,19 +31,20 @@ sources: ["docs/traceability.md", "docs/verification-by-inspection.md", "scripts
   and Pending IDs as outstanding evidence, so a record is never shown as verified before its evidence exists
   (raised by SS in review). `--check` still accepts them as covered, as the plan asks, and fails on any status
   that is not one of the three.
-- Two gaps found while writing the records: 7 of the 39 merged PRs have no recorded approval (NFR-BR-3), and
-  no review note was written at the end of Stages 1 and 2 (SB-2).
+- Gaps found while writing the records: 7 of the 42 merged PRs have no recorded approval (NFR-BR-3), no review
+  note was written at the end of Stages 1 and 2 (SB-2), and the local-check skill (SK-2) has no evaluation set
+  (SK-7, TQ-7).
 - The CI coverage gate now runs at Day 9 thresholds: 80% overall and 90% for the five critical modules.
 
 ## Key facts
 
-| Item | Value (Day 9, before the other Day 9 PRs) |
+| Item | Value (Day 9, after #44, #43 and #45 merged) |
 |---|---|
 | Requirements | 164 |
-| Covered by tests | 130 |
-| Covered by inspection records only | 34 (24 Verified, 4 Partial, 6 Pending) |
+| Covered by tests | 131 |
+| Covered by inspection records only | 33 (25 Verified, 5 Partial, 3 Pending) |
 | Uncovered | 0 |
-| Outstanding inspection evidence | 11: SK-3, SK-4, SK-5, NFR-PERF-2, NFR-QUAL-5, NFR-QUAL-6 (Pending); SK-7, NFR-BR-3, TQ-7, SB-2, SE-7 (Partial) |
+| Outstanding inspection evidence | 9: NFR-PERF-2, NFR-QUAL-5, NFR-QUAL-6 (Pending, Day 10); SK-4, SK-7, NFR-BR-3, TQ-7, SB-2, SE-7 (Partial) |
 | Markers added for others | `SK-1.5` on SS's SK-1 quota test, `CON-6` on SH's no-channel test |
 
 ## Related
