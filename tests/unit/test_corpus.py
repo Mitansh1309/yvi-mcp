@@ -40,9 +40,9 @@ def test_topics_have_expected_counts_and_playlist_capacity(corpus, code, categor
     channels = [key for key in corpus["channels"] if re.fullmatch(rf"UC{code}\d{{20}}", key)]
     expected_count = 20 if code == "XX" else 30
     assert len(videos) == expected_count
-    assert len(channels) == (2 if code == "XX" else 3)
+    assert len(channels) == 3
     assert len(make_corpus.TOPICS[code].vocabulary.split()) == 40
-    assert {video["snippet"]["channelId"] for video in videos} == set(channels)
+    assert {video["snippet"]["channelId"] for video in videos} == set(channels) - {f"UCXX{3:020d}"}
     if category:
         assert {video["snippet"]["categoryId"] for video in videos} == {category}
     else:
@@ -86,7 +86,7 @@ def test_api_resources_have_valid_ids_and_references(corpus):
     assert set(corpus) == {"version", "videos", "channels", "categories", "playlists", "playlist_items", "me"}
     assert corpus["version"] == 1
     assert len(corpus["videos"]) == 208
-    assert len(corpus["channels"]) == 22
+    assert len(corpus["channels"]) == 23
     for key, video in corpus["videos"].items():
         assert re.fullmatch(VIDEO_ID_RE, key) and key == video["id"]
         assert video["kind"] == "youtube#video"
