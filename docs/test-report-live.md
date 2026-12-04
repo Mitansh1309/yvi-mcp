@@ -23,7 +23,7 @@ test, sign-in expiry and logout. Interoperability on the three clients is in [in
 | Write scope only when needed | FR-6.2 | Pass, with a finding: see [section 2](#2-private-playlist-write-test-fr-5-fr-62) |
 | Sign-in expiry and re-sign-in | CON-5 | Pass |
 | Logout | FR-6.5, NFR-SEC-6 | Pass: token revoked, 0 personal rows left in the cache |
-| Account without a channel | CON-6 | Not run live (no such test account); fixture evidence |
+| Account without a channel | CON-6 | Detected live (SH's account); `CHANNEL_REQUIRED` on create shown in fixture tests |
 | Setup from the README in under 30 min | NFR-QUAL-6 | Pending: runs after the README PR (#50) merges |
 
 ## 1. Live performance (NFR-PERF-2, NFR-PERF-3)
@@ -106,7 +106,11 @@ link to its log on stderr, which every client shows in its server log. Tracked a
 
 ## 4. Account without a YouTube channel (CON-6)
 
-Not run live: none of the test-user accounts lacks a channel. The fixture evidence stands:
+SH's test-user account has no YouTube channel. In his live Claude Desktop run (see the
+[interop report](interop-report.md)), `auth_status` reported that the account has no channel, and
+`recommend_videos` and `analyse_engagement` explained the empty profile instead of failing. He declined at the
+confirmation, so no playlist insert was attempted with that account and `CHANNEL_REQUIRED` was not observed live.
+The fixture tests cover that path:
 `integration/test_negative_platform.py::test_create_without_a_youtube_channel_is_channel_required` and
 `integration/test_playlist_creator.py::test_no_channel_leaves_the_plan_valid`.
 
