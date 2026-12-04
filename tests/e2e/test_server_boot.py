@@ -5,6 +5,7 @@ import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
+from yvi_mcp import __version__
 from yvi_mcp.server.app import INSTRUCTIONS, SERVER_NAME
 
 pytestmark = pytest.mark.anyio
@@ -86,6 +87,15 @@ async def test_serve_over_stdio_initialises_cleanly(tmp_path):
     async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
         init = await session.initialize()
         assert init.serverInfo.name == SERVER_NAME
+        assert init.serverInfo.version == __version__  # not the MCP SDK's version
         assert init.instructions == INSTRUCTIONS
         tools = await session.list_tools()
         assert "resolve_input" in [t.name for t in tools.tools]
+
+
+@pytest.mark.req("IR-1", "NFR-QUAL-5")
+async def test_server_info_reports_the_yvi_mcp_version(mcp_app):
+    """Clients show serverInfo.version; FastMCP alone would report the MCP SDK version (Day 10 interop)."""
+    options = mcp_app._mcp_server.create_initialization_options()
+    assert options.server_name == SERVER_NAME
+    assert options.server_version == __version__

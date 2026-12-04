@@ -16,6 +16,7 @@ from mcp.server.lowlevel.helper_types import ReadResourceContents
 from mcp.types import ContentBlock
 from pydantic import AnyUrl, ValidationError
 
+from yvi_mcp import __version__
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.server import prompts, resources, tools
@@ -87,6 +88,9 @@ def create_app(settings: Settings | None = None, ctx: AppContext | None = None) 
     settings = settings or Settings()
     ctx = ctx or build_context(settings)
     mcp = YviFastMCP(SERVER_NAME, instructions=INSTRUCTIONS, log_level=settings.log_level)
+    # FastMCP takes no version, so the low-level server would report the MCP SDK's own version in
+    # serverInfo (seen as "1.30.0" in the Day 10 interop handshakes). Report ours instead.
+    mcp._mcp_server.version = __version__
     mcp.yvi_context = ctx  # type: ignore[attr-defined]  # lets tests and resources reach the runtime
     tools.register(mcp, ctx)
     resources.register(mcp, ctx)
