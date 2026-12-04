@@ -88,3 +88,47 @@ def test_checks_depend_on_day_and_release():
     assert "pip-audit" not in names(11)
     assert {"pip-audit", "package_skills.py"} <= set(names(11, release=True))
     assert names(1)[:4] == ["uv lock --check", "ruff check", "ruff format --check", "pytest"]
+
+
+def _release_audit():
+    [check] = [c for c in day_gate.build_checks(11, release=True) if c.name == "pip-audit"]
+    return check
+
+
+@pytest.mark.req("NFR-SEC-7", "SE-4")
+def test_release_audit_reads_the_locked_dependencies():
+    """Without input, pip-audit audits its own uvx environment, so the gate passed whatever uv.lock held."""
+    check = _release_audit()
+    assert check.prepare[:3] == ["uv", "export", "--locked"] and "--no-hashes" in check.prepare
+    output_file = check.prepare[check.prepare.index("--output-file") + 1]
+    assert check.command[:2] == ["uvx", "pip-audit"]
+    assert check.command[check.command.index("-r") + 1] == output_file
+    assert output_file.startswith("build/")  # git-ignored
+
+
+@pytest.mark.req("NFR-SEC-7")
+def test_release_audit_runs_the_same_commands_as_ci():
+    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    check = _release_audit()
+    export = check.prepare[: check.prepare.index("--output-file")]
+    assert " ".join(export) in ci
+    audit_flags = [a for a in check.command[2:] if a.startswith("--")]
+    assert f"uvx pip-audit -r requirements-audit.txt {' '.join(audit_flags)}" in ci
+
+
+@pytest.mark.req("SE-4")
+def test_prepare_runs_first_and_its_failure_fails_the_check(tmp_path):
+    seen = []
+
+    def runner(command, cwd):
+        seen.append(command[0])
+        return (1, "lock is stale") if command[0] == "prep" else (0, "")
+
+    check = day_gate.Check("x", ["main"], prepare=["prep"])
+    [result] = day_gate.run_checks([check], root=tmp_path, runner=runner)
+    assert result.status == "FAIL" and result.output == "lock is stale"
+    assert seen == ["prep"]  # the command itself never ran
+
+    passing = day_gate.Check("y", ["main"], prepare=["ok"])
+    [result] = day_gate.run_checks([passing], root=tmp_path, runner=runner)
+    assert result.status == "PASS" and seen[-2:] == ["ok", "main"]
