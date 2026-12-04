@@ -46,4 +46,4 @@ sources: ["https://developers.google.com/youtube/v3/determine_quota_cost", "http
 
 ## Related
 
-[[cache-policy]] [[oauth-testing-mode]] [[fixture-transport]] [[runner-lifecycle]]
+[[cache-policy]] [[oauth-testing-mode]] [[fixture-transport]] [[runner-lifecycle]] [[0009-quota-model]]

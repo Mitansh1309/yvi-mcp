@@ -30,4 +30,4 @@ sources: ["https://fortelabs.com/blog/basboverview/", "https://adr.github.io/"]
 
 ## Related
 
-[[para-method]] [[agent-skills-format]] [[project-statement-summary]] [[yvi-mcp]]
+[[para-method]] [[agent-skills-format]] [[project-statement-summary]] [[yvi-mcp]] [[0012-branching-and-merge]]

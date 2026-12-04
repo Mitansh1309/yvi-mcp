@@ -36,4 +36,4 @@ sources: ["skills/local-check/SKILL.md", "https://modelcontextprotocol.io/docs/c
 
 ## Related
 
-[[client-setup]] [[runner-lifecycle]] [[mcp-basics]]
+[[client-setup]] [[runner-lifecycle]] [[mcp-basics]] [[0005-stdio-only]] [[0012-branching-and-merge]]

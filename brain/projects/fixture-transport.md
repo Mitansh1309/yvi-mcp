@@ -24,4 +24,4 @@ Set `YVI_FAIL` in the command environment to a comma-separated list of `method=r
 
 ## Related
 
-[[synthetic-corpus-design]] [[youtube-api-methods]]
+[[synthetic-corpus-design]] [[youtube-api-methods]] [[0010-synthetic-fixtures]] [[0011-transport-chain]]

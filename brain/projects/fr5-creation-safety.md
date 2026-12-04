@@ -44,4 +44,4 @@ sources: ["src/yvi_mcp/services/playlist_creator.py", "tests/integration/test_pl
 
 ## Related
 
-[[fr5-plan-lifecycle]] [[fr5-selection-algorithm]]
+[[fr5-plan-lifecycle]] [[fr5-selection-algorithm]] [[0007-mcp-revision-and-confirmation]] [[0009-quota-model]]

@@ -37,4 +37,4 @@ sources: ["src/yvi_mcp/services/lookup.py", "tests/unit/test_lookup.py", "tests/
 
 ## Related
 
-[[youtube-api-methods]] [[youtube-quota-model]] [[fr5-constraint-grammar]]
+[[youtube-api-methods]] [[youtube-quota-model]] [[fr5-constraint-grammar]] [[0009-quota-model]]

@@ -37,4 +37,4 @@ sources: ["src/yvi_mcp/services/plan_store.py", "src/yvi_mcp/services/playlist_p
 
 ## Related
 
-[[fr5-selection-algorithm]] [[fr5-constraint-grammar]]
+[[fr5-selection-algorithm]] [[fr5-constraint-grammar]] [[0007-mcp-revision-and-confirmation]]
