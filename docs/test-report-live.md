@@ -65,8 +65,8 @@ without that request. Two regression tests in `tests/integration/test_similar_ch
 **Still open.** With the empty channels skipped, the shortlist fills with channels that have uploads, so run 3 still
 made 40 requests in a row. The remaining fix is to run independent reads in parallel (candidate profiles in
 `find_similar_channels`; playlists and channel uploads in `recommend_videos`) with a small worker pool, which needs
-the per-call quota attribution (`current_call`) carried into the worker threads. It is tracked as a separate change
-with its own review and re-measurement, not rushed into this report.
+the per-call quota attribution (`current_call`) carried into the worker threads. It is tracked in #52 as a separate
+change with its own review and re-measurement, not rushed into this report.
 
 ## 2. Private playlist write test (FR-5, FR-6.2)
 
@@ -132,6 +132,6 @@ interop run used the same Google Cloud project from his own machine; it is recor
 
 | Follow-up | Requirement | Owner |
 |---|---|---|
-| Parallel API reads in `find_similar_channels` and `recommend_videos`, then re-measure | NFR-PERF-2 | SS (services), PK (per-call quota attribution) |
+| Parallel API reads in `find_similar_channels` and `recommend_videos`, then re-measure (#52) | NFR-PERF-2 | SS (services), PK (per-call quota attribution) |
 | Write the Google sign-in link to the server log during in-tool write consent | FR-6.2 | PK |
 | Setup-time test result | NFR-QUAL-6 | PK, SS |
