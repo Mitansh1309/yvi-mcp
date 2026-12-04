@@ -13,7 +13,7 @@ live evidence. Checks were run on Day 11 (2026-12-04) against `main` at `5fa43ec
 | Real credentials in history | The team's actual API key, OAuth client ID and OAuth client secret, searched byte for byte in every object reachable from any ref, merge commits included | **Not found** in any of 2,027 objects |
 | Dependency audit | `uv export --locked --no-hashes --no-emit-project --format requirements-txt`, then `uvx pip-audit -r <file> --no-deps --disable-pip` (pip-audit 2.10.1), the same commands as CI's `audit` job | **0 known vulnerabilities** in 68 locked packages, including `mcp` 1.30.0, `httpx` 0.28.1, `google-auth` 2.63.0 and `cryptography` 50.0.2 |
 | Security test suite | `uv run pytest tests/security` | **58 passed** |
-| Live workflow | `live.yml` run by hand against the real YouTube Data API (5 searches, 500 units at most) | Pending |
+| Live workflow | `live.yml` run by hand on `main` against the real YouTube Data API (5 searches, 500 units at most) | **Green**: 6 live tests passed ([run 47392736279](https://github.com/Mitansh1309/yvi-mcp/actions/runs/47392736279), 2026-12-04) |
 | Cloud configuration | Checked by hand in the Google Cloud Console, see below | Pending |
 
 ### Found and fixed during this review
