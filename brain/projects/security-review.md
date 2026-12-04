@@ -44,6 +44,16 @@ sources: ["docs/security.md", "https://owasp.org/www-project-top-10-for-large-la
 | Purge | The real `yvi-mcp auth logout` against an encrypted token file: personal cache rows 0, public rows kept, both token files deleted, refresh token revoked |
 | Telemetry | Hosts seen by `httpx.Client.send` and `requests.Session.send`: only `www.googleapis.com` and `oauth2.googleapis.com` |
 
+## Release sign-off (Day 11)
+
+- The sign-off with evidence for all 13 security and safety requirements is `docs/security-review.md`.
+- Full-history gitleaks scan: 0 findings. The team's real API key and OAuth client values appear in no git object.
+  pip-audit on the locked dependencies: 0 vulnerabilities.
+- Two findings. First, per-user cache rows stayed on disk after Google revoked a sign-in. They now go on the first
+  `AUTH_REQUIRED` from a user-scoped call (see [[cache-policy]]). Second, the release gate's `uvx pip-audit` had no
+  input, so it audited pip-audit's own environment instead of `uv.lock`. Always give pip-audit the exported lock,
+  as CI's `audit` job does.
+
 ## Related
 
 [[oauth-testing-mode]] [[live-test-policy]] [[fr5-creation-safety]] [[confirmation-ux]] [[cache-policy]]
