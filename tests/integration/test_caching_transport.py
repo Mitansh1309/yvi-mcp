@@ -1,8 +1,11 @@
 import time
 from datetime import UTC, datetime
 
+import httpx
 import pytest
+import respx
 
+from yvi_mcp.auth.manager import EXPIRED_MESSAGE, LOGIN_HINT
 from yvi_mcp.cache.store import CacheStore
 from yvi_mcp.config import Settings
 from yvi_mcp.errors import ErrorCode, YviError
@@ -11,6 +14,7 @@ from yvi_mcp.quota.ledger import Ledger
 from yvi_mcp.runtime import CallInfo, current_call
 from yvi_mcp.server.schemas import VideoDetailsResult
 from yvi_mcp.transports.caching import CachingTransport
+from yvi_mcp.transports.live import BASE_URL, LiveTransport
 from yvi_mcp.transports.quota import QuotaTrackingTransport
 
 pytestmark = pytest.mark.anyio
@@ -151,3 +155,80 @@ def test_a_failed_write_keeps_the_cache(chain):
     with pytest.raises(YviError):
         transport.send(ApiCall("playlists.insert", "POST", "/playlists", {}, {"snippet": {}}, True))
     assert store.count() == 1
+
+
+MINE = ApiCall("playlists.list", "GET", "/playlists", {"mine": "true"}, user_scoped=True)
+LIKED = ApiCall("videos.list", "GET", "/videos", {"myRating": "like"}, user_scoped=True)
+PUBLIC = ApiCall("videos.list", "GET", "/videos", {"id": "LA000000001"})
+
+
+def _user_rows(store) -> int:
+    return store.conn.execute("SELECT COUNT(*) FROM cache WHERE user_scoped = 1").fetchone()[0]
+
+
+@pytest.mark.req("NFR-SEC-6")
+def test_a_refused_sign_in_purges_cached_personal_data(chain):
+    """A revoked sign-in shows up on the next user-scoped call; its personal rows go then, not at logout."""
+    transport, recorder, store, _ = chain
+    transport.send(MINE)
+    transport.send(PUBLIC)
+    assert store.count() == 2 and _user_rows(store) == 1
+    recorder.fail = YviError(ErrorCode.AUTH_REQUIRED, EXPIRED_MESSAGE, hint=LOGIN_HINT)
+    with pytest.raises(YviError) as raised:
+        transport.send(LIKED)
+    assert raised.value.code is ErrorCode.AUTH_REQUIRED  # the tool still gets the same error and hint
+    assert _user_rows(store) == 0 and store.count() == 1  # the public video stays cached
+
+
+@pytest.mark.req("NFR-SEC-6")
+def test_other_failures_keep_cached_personal_data(chain):
+    transport, recorder, store, _ = chain
+    transport.send(MINE)
+    failures = [
+        (LIKED, YviError(ErrorCode.UPSTREAM_ERROR, "boom", details={"http_status": 500})),
+        (LIKED, YviError(ErrorCode.QUOTA_EXCEEDED, "quota")),
+        # A missing API key fails a public call with AUTH_REQUIRED too; that is not a refused sign-in.
+        (PUBLIC, YviError(ErrorCode.AUTH_REQUIRED, "No YouTube API key is configured.")),
+    ]
+    for call, error in failures:
+        recorder.fail = error
+        with pytest.raises(YviError):
+            transport.send(call)
+    assert _user_rows(store) == 1
+
+
+class RevokedToken:
+    """What ``TokenManager.access_token`` raises when Google refuses the refresh (invalid_grant)."""
+
+    def access_token(self, level: str = "read") -> str:
+        raise YviError(ErrorCode.AUTH_REQUIRED, EXPIRED_MESSAGE, hint=LOGIN_HINT)
+
+
+class ValidToken:
+    def access_token(self, level: str = "read") -> str:
+        return "TEST-ya29-access-token"
+
+
+@pytest.mark.req("NFR-SEC-6", "FR-6.3")
+@pytest.mark.parametrize("detected_by", ["refresh refused", "401 from YouTube"])
+@respx.mock
+def test_revocation_seen_by_the_live_transport_purges_personal_data(tmp_path, detected_by):
+    settings = Settings(_env_file=None, mode="live", api_key="TEST-AIzaFakeKey", data_dir=tmp_path)
+    clock = FixedClock(datetime(2026, 12, 4, 18, tzinfo=UTC))
+    ledger = Ledger(settings, clock=clock)
+    store = CacheStore(settings, clock, conn=ledger.conn)
+    store.put("mine", "playlists.list", True, {"items": [{"id": "PLmine"}]})
+    credentials = RevokedToken() if detected_by == "refresh refused" else ValidToken()
+    live = LiveTransport(settings, credentials, sleep=lambda s: None, rng=lambda: 0.0)
+    route = respx.get(f"{BASE_URL}/videos").mock(
+        return_value=httpx.Response(401, json={"error": {"code": 401, "errors": [{"reason": "authError"}]}})
+    )
+    transport = CachingTransport(QuotaTrackingTransport(live, ledger), store, ledger)
+    try:
+        with pytest.raises(YviError) as raised:
+            transport.send(LIKED)
+        assert raised.value.code is ErrorCode.AUTH_REQUIRED
+        assert route.called is (detected_by == "401 from YouTube")
+        assert _user_rows(store) == 0
+    finally:
+        ledger.close()
