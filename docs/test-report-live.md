@@ -24,7 +24,7 @@ test, sign-in expiry and logout. Interoperability on the three clients is in [in
 | Sign-in expiry and re-sign-in | CON-5 | Pass |
 | Logout | FR-6.5, NFR-SEC-6 | Pass: token revoked, 0 personal rows left in the cache |
 | Account without a channel | CON-6 | Detected live (SH's account); `CHANNEL_REQUIRED` on create shown in fixture tests |
-| Setup from the README in under 30 min | NFR-QUAL-6 | Pending: runs after the README PR (#50) merges |
+| Setup from the README in under 30 min | NFR-QUAL-6 | Partial: fixture-mode install and first lookup measured (SS, macOS); timed walkthrough not run |
 
 ## 1. Live performance (NFR-PERF-2, NFR-PERF-3)
 
@@ -116,9 +116,16 @@ The fixture tests cover that path:
 
 ## 5. Setup-time test (NFR-QUAL-6)
 
-Pending. SS sets up from the README on a machine where the project was never set up, without help, timed by PK until
-the first successful `get_video_details` in Claude Desktop. The result and every stumble will be added here; README
-fixes go to MS.
+SS measured a fixture-mode setup on macOS ([test report](test-report.md), #49):
+
+| Step | Time |
+|---|---|
+| Install the locked dependencies (Git, uv, existing uv cache) | 8.79 s |
+| Start an MCP client and get a successful `get_video_details` for `LA000000001` | 1.62 s |
+
+These are machine timings of the steps, not the timed walkthrough the plan describes: a member who did not write
+the README following it alone, from opening it to the first lookup in Claude Desktop, with every stumble noted. That
+walkthrough was not run, so NFR-QUAL-6 is partly verified.
 
 ## 6. Quota used
 
@@ -138,4 +145,4 @@ interop run used the same Google Cloud project from his own machine; it is recor
 |---|---|---|
 | Parallel API reads in `find_similar_channels` and `recommend_videos`, then re-measure (#52) | NFR-PERF-2 | SS (services), PK (per-call quota attribution) |
 | Write the Google sign-in link to the server log during in-tool write consent | FR-6.2 | PK |
-| Setup-time test result | NFR-QUAL-6 | PK, SS |
+| Timed README walkthrough into Claude Desktop | NFR-QUAL-6 | PK, SS |
