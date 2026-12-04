@@ -26,6 +26,22 @@ class Check:
     name: str
     command: list[str]
     requires: str | None = None  # repo-relative path that must exist, else SKIP
+    prepare: list[str] | None = None  # run first; if it fails, the check fails and the command does not run
+
+
+# pip-audit with no input audits the environment it runs in (its own, under uvx), not the project. The
+# release audit reads the locked dependencies instead, exactly like CI's audit job (B13, NFR-SEC-7).
+# build/ is git-ignored.
+AUDIT_REQUIREMENTS = "build/requirements-audit.txt"
+
+
+def _audit_check() -> Check:
+    export = ["uv", "export", "--locked", "--no-hashes", "--no-emit-project", "--format", "requirements-txt"]
+    return Check(
+        "pip-audit",
+        ["uvx", "pip-audit", "-r", AUDIT_REQUIREMENTS, "--no-deps", "--disable-pip"],
+        prepare=[*export, "--output-file", AUDIT_REQUIREMENTS],
+    )
 
 
 @dataclass(frozen=True)
@@ -63,7 +79,7 @@ def build_checks(day: int, release: bool = False) -> list[Check]:
     if day >= 9:
         checks.append(_script("gen_traceability.py", "--check"))
     if release:
-        checks.append(Check("pip-audit", ["uvx", "pip-audit"]))
+        checks.append(_audit_check())
         checks.append(_script("package_skills.py"))
     return checks
 
@@ -86,7 +102,9 @@ def run_checks(
             continue
         start = time.perf_counter()
         try:
-            code, output = runner(check.command, root)
+            code, output = runner(check.prepare, root) if check.prepare else (0, "")
+            if code == 0:
+                code, output = runner(check.command, root)
         except FileNotFoundError as exc:  # e.g. uv not on PATH
             code, output = 127, str(exc)
         status = "PASS" if code == 0 else "FAIL"

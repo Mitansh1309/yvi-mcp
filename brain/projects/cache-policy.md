@@ -19,7 +19,7 @@ sources: ["https://developers.google.com/youtube/terms/developer-policies", "doc
 ## Key facts
 - Stored times are UTC ISO strings, so SQL text comparison (`expires_at <= now`) is correct even if the clock is not in UTC.
 - A cache hit is served even when the quota bucket is exhausted: exhaustion only blocks requests that would reach YouTube.
-- NFR-SEC-6's "purge within 24 h after a revocation is detected": a revocation shows up as `AUTH_REQUIRED` on the next user-scoped call (refresh refused, or a 401), and `CachingTransport` then deletes every per-user row at once. The 15-minute lifetime alone was not enough: it stops rows being served, but expired rows stay on disk until read again (found in the Day 11 security review, [[security-review]]).
+- NFR-SEC-6's "purge within 24 h after a revocation is detected": a revocation shows up as `AUTH_REQUIRED` on the next user-scoped call (refresh refused, or a 401), and the per-user rows are deleted at once: by `CachingTransport` when an API call is refused, and by the token manager's `on_auth_refused` hook when a tool checks the sign-in first (defect 24). The 15-minute lifetime alone was not enough: it stops rows being served, but expired rows stay on disk until read again (found in the Day 11 security review, [[security-review]]).
 - Cached reads answer well under the 1 s p95 target (NFR-PERF-1); see `tests/integration/test_caching_transport.py`.
 
 ## Related
