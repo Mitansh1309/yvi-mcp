@@ -32,7 +32,9 @@ _UPLOAD_RATE_WINDOW = timedelta(days=30)
 
 
 def _recent_uploads(ctx: AppContext, channel: Channel) -> list[Video]:
-    if not channel.uploads_playlist_id:
+    # A channel that reports 0 videos has nothing to profile; YouTube answers 404 for its uploads playlist,
+    # and errors are not cached, so asking would cost a unit and a round trip on every call (NFR-PERF-2).
+    if not channel.uploads_playlist_id or channel.video_count == 0:
         return []
     try:
         items = ctx.provider.playlist_items(channel.uploads_playlist_id, _PROFILE_UPLOADS)

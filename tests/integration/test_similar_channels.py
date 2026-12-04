@@ -219,3 +219,32 @@ def test_profile_statistics_use_eligible_uploads_and_keep_public_channel_metadat
     assert category_distribution([video, other, unknown]) == {"27": 0.5, "10": 0.5}
     assert median_duration([video, other, unknown]) == 282.5
     assert median_duration([unknown]) is None and category_distribution([unknown]) == {}
+
+
+EMPTY = "UCMEEMPTY000000000000000"  # the corpus channel whose statistics report 0 videos
+
+
+def _uploads_requested(transport: RecordingFixture) -> set[str]:
+    return {call.params["playlistId"] for call in transport.calls if call.api_method == "playlistItems.list"}
+
+
+@pytest.mark.req("NFR-PERF-2", "FR-2.2")
+def test_a_seed_reporting_no_videos_is_not_asked_for_uploads(settings_fixture):
+    transport = RecordingFixture()
+    result = find_similar_channels(_context(settings_fixture, transport=transport), EMPTY)
+    assert f"UU{EMPTY[2:]}" not in _uploads_requested(transport)  # live, this is a 404 that is never cached
+    assert any("No recent public uploads" in warning for warning in result.warnings)
+
+
+@pytest.mark.req("NFR-PERF-2", "FR-2.2")
+def test_candidates_reporting_no_videos_keep_a_metadata_profile_without_an_uploads_call(settings_fixture):
+    corpus = _corpus()
+    empty, other = sorted(ALTERNATES)
+    corpus["channels"][empty]["statistics"]["videoCount"] = "0"
+    transport = RecordingFixture(corpus)
+    find_similar_channels(_context(settings_fixture, transport=transport), SEED)
+    asked = _uploads_requested(transport)
+    assert f"UU{empty[2:]}" not in asked
+    assert (
+        f"UU{other[2:]}" in asked
+    )  # only a reported 0 skips the call; other candidates are profiled as before
