@@ -16,3 +16,4 @@ One row per brain skill run. Newest at the bottom.
 | 2026-11-30 | manual | PK | [[failure-modes]] | Platform negative tests, reliability, hint audit; quota-exhausted defect fixed |
 | 2026-11-30 | manual | MS | [[traceability]] | Traceability generator, inspection records, coverage gate 80/90 |
 | 2026-12-02 | brain-refine | SH | [[index]] | Whole-vault refine: inbox empty; no duplicates (fr1 to fr4 share sources but cover different features, not merged); no broken links; index now links all 46 notes and 12 ADRs in Features, Platform and design, Skills, Testing and CI sections |
+| 2026-12-04 | manual | MS | [[interop-findings]] | Interop on three clients live: matrix, protocol 2025-11-25, client limits, serverInfo version fix; TBD-8 closed |
