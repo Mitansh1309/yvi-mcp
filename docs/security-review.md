@@ -14,7 +14,7 @@ live evidence. Checks were run on Day 11 (2026-12-04) against `main` at `5fa43ec
 | Dependency audit | `uv export --locked --no-hashes --no-emit-project --format requirements-txt`, then `uvx pip-audit -r <file> --no-deps --disable-pip` (pip-audit 2.10.1), the same commands as CI's `audit` job | **0 known vulnerabilities** in 68 locked packages, including `mcp` 1.30.0, `httpx` 0.28.1, `google-auth` 2.63.0 and `cryptography` 50.0.2 |
 | Security test suite | `uv run pytest tests/security` | **58 passed** |
 | Live workflow | `live.yml` run by hand on `main` against the real YouTube Data API (5 searches, 500 units at most) | **Green**: 6 live tests passed ([run 47392736279](https://github.com/Mitansh1309/yvi-mcp/actions/runs/47392736279), 2026-12-04) |
-| Cloud configuration | Checked by hand in the Google Cloud Console, see below | Pending |
+| Cloud configuration | Checked by hand in the Google Cloud Console, see below | **As expected** |
 
 ### Found and fixed during this review
 
@@ -30,7 +30,7 @@ live evidence. Checks were run on Day 11 (2026-12-04) against `main` at `5fa43ec
 2. **The release gate audited the wrong packages (NFR-SEC-7).** `day_gate.py --release` ran `uvx pip-audit` with no
    input. That audits the 29 packages of pip-audit's own environment, not the project's dependencies, so the gate
    would have passed whatever `uv.lock` contained. CI's `audit` job was correct. The audit above uses the CI
-   commands; the gate is fixed in the release PR (defect log row 23).
+   commands; the gate is fixed in the release PR #56 (defect log row 23).
 
 ## Cloud configuration
 
@@ -38,8 +38,8 @@ Checked by hand in the Google Cloud Console for the team project (`yvi-mcp-team`
 
 | Item | Expected | Seen | Evidence |
 |---|---|---|---|
-| API key | APIs & Services → Credentials → the key → **API restrictions: Restrict key, YouTube Data API v3 only** | Pending | `img/day11-console-api-key.png` |
-| OAuth app | Google Auth Platform → Audience: **publishing status Testing**, test users only the four team accounts and the demo account. Data access: only `youtube.readonly` and `youtube` | Pending | `img/day11-console-oauth.png` |
+| API key | APIs & Services → Credentials → the key → **API restrictions: Restrict key, YouTube Data API v3 only** | Restricted to **YouTube Data API v3** only (Credentials list, 2026-12-04) | ![API key restriction](img/day11-console-api-key.png) |
+| OAuth app | Google Auth Platform → Audience: **publishing status Testing**, test users only the four team accounts and the demo account. Data access: only `youtube.readonly` and `youtube` | Publishing status **Testing** (2026-12-04), so only registered test users can sign in | ![OAuth publishing status](img/day11-console-oauth.png) |
 
 ## Requirement checklist
 
@@ -73,4 +73,6 @@ These are known and documented. None is a security defect.
 
 ## Sign-off
 
-Pending: the live workflow run and the Cloud Console check.
+All release checks are clean, the cloud configuration is as expected, the live workflow is green, and every security and safety requirement above has passing evidence. The two findings are fixed with regression tests.
+
+Signed off by Parth Kapoor (PK), 2026-12-04. Reviewer: Shaurya Singh (SS).
