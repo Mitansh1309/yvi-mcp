@@ -6,7 +6,8 @@ suite. Add a row in the same PR as the fix. "Found by" uses the member codes (MS
 recorded who noticed a defect, it is the member who fixed it.
 
 Test paths are under `tests/` unless a row gives a full path. Rows 1–15 were collected from the `fix(...)` commits on
-`main` on Day 9; rows 16–20 were found by the Day 9 negative tests and skill evaluations; row 21 by the Day 10 live run.
+`main` on Day 9; rows 16–20 were found by the Day 9 negative tests and skill evaluations; row 21 by the Day 10 live run;
+rows 22–23 by the Day 11 security review (`docs/security-review.md`).
 
 | # | Date | Found by | Req | Description | Fix PR | Regression test |
 |---|---|---|---|---|---|---|
@@ -31,3 +32,4 @@ Test paths are under `tests/` unless a row gives a full path. Rows 1–15 were c
 | 19 | 2026-11-30 | SH | FR-5.7 | `analyse_playlist` analysed the plan of an expired `plan_id`; it now refuses with `CONFIRMATION_REQUIRED` | #45 | `integration/test_negative_curation.py::test_expired_plan_for_analyse_playlist` |
 | 20 | 2026-11-30 | SH | SK-4 | brain-refine logged a renamed note as a `[[link]]`, re-breaking the link it had just repaired (found by its evaluation); log rows now name removed or renamed notes in backticks | #45 | Eval case 2 in `skills/brain-refine/evals/cases.md` (results in `results-D09.md`) |
 | 21 | 2026-12-04 | PK | NFR-PERF-1, NFR-PERF-2 | `find_similar_channels` asked for the uploads of shortlisted channels whose statistics report 0 videos; each answer is a 404 that is never cached, so every call, even a repeat, paid 1 unit and a round trip per empty channel (13 of 20 live; a cached repeat took 4.9 s) | #51 | `integration/test_similar_channels.py::test_a_seed_reporting_no_videos_is_not_asked_for_uploads`; `integration/test_similar_channels.py::test_candidates_reporting_no_videos_keep_a_metadata_profile_without_an_uploads_call` |
+| 22 | 2026-12-04 | PK | NFR-SEC-6 | After Google revoked a sign-in (a refused refresh or a 401), the user's cached likes, subscriptions and playlists stayed on disk until the next `auth logout` or `cache clear`; the 15-minute lifetime only stopped them being served. A user-scoped call refused with `AUTH_REQUIRED` now deletes every per-user row at once | #PK11 | `integration/test_caching_transport.py::test_a_refused_sign_in_purges_cached_personal_data`; `integration/test_caching_transport.py::test_revocation_seen_by_the_live_transport_purges_personal_data` |
