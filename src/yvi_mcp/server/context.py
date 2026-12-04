@@ -95,6 +95,8 @@ def build_context(
         else:
             base_transport = LiveTransport(settings, token_manager)
     cache = CacheStore(settings, clock, conn=ledger.conn)
+    if hasattr(token_manager, "on_auth_refused"):  # a refused sign-in purges cached personal data (NFR-SEC-6)
+        token_manager.on_auth_refused = cache.purge_user_data
     chain = CachingTransport(QuotaTrackingTransport(base_transport, ledger, config), cache, ledger, config)
     return AppContext(
         settings=settings,

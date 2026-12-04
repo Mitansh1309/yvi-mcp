@@ -59,6 +59,11 @@ def _parse_expiry(value: str | None) -> datetime | None:
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
 
 
+def _report_refusal(exc: YviError, hook: Callable[[], Any] | None) -> None:
+    if hook is not None and exc.code is ErrorCode.AUTH_REQUIRED:
+        hook()
+
+
 class TokenManager:
     def __init__(
         self,
@@ -74,6 +79,9 @@ class TokenManager:
         self.clock = clock or SystemClock()
         self._consent = consent
         self._http = http
+        # Called when a sign-in is refused (missing, expired or revoked); build_context sets it to purge the
+        # per-user cache, so personal data goes as soon as a revocation is detected (NFR-SEC-6).
+        self.on_auth_refused: Callable[[], Any] | None = None
 
     @property
     def store(self) -> TokenStore:
@@ -102,6 +110,13 @@ class TokenManager:
 
     def access_token(self, level: str = "read") -> str:
         """A valid access token for ``level`` ("read" or "write"), refreshing it if needed (FR-6.3)."""
+        try:
+            return self._access_token(level)
+        except YviError as exc:
+            _report_refusal(exc, self.on_auth_refused)
+            raise
+
+    def _access_token(self, level: str) -> str:
         data = self._data()
         if data is None:
             raise _not_signed_in()
@@ -227,6 +242,7 @@ class FixtureTokenManager:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
         self.state = settings.fixture_auth
+        self.on_auth_refused: Callable[[], Any] | None = None  # see TokenManager
 
     def status(self) -> AuthStatus:
         if self.state in ("none", "expired"):
@@ -241,6 +257,13 @@ class FixtureTokenManager:
         )
 
     def access_token(self, level: str = "read") -> str:
+        try:
+            return self._access_token(level)
+        except YviError as exc:
+            _report_refusal(exc, self.on_auth_refused)
+            raise
+
+    def _access_token(self, level: str) -> str:
         if self.state == "none":
             raise _not_signed_in()
         if self.state == "expired":
