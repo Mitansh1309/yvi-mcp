@@ -18,4 +18,4 @@ sources: ["../../docs/test-plan.md", "../../docs/contracts.md", "../../docs/srs/
 
 ## Related
 
-[[fixture-transport]] [[synthetic-corpus-design]] [[calibration-results]] [[fr4-engagement]]
+[[fixture-transport]] [[synthetic-corpus-design]] [[calibration-results]] [[fr4-engagement]] [[0010-synthetic-fixtures]] [[0012-branching-and-merge]]

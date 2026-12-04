@@ -83,14 +83,22 @@ Entry point to the team vault. Every note is linked from here. Folders follow PA
 ## Summaries
 
 - [[tool-catalogue]]: every tool, resource and prompt (links to docs/tool-reference.md)
+- [[algorithms]]: ranking, engagement and playlist formulas with worked examples (links to docs/algorithms.md)
 
 ## Reviews
 
 - [[security-review]]: Day 8 security suite and the two findings it fixed
 - [[sk1-eval-d08]]: video-to-playlist evaluation in Claude Desktop, 5/5
 - [[stage-3-review]]: Stage 3 (testing and CI): what was built, what failed, lessons and metrics
+- [[docs-review]]: Day 10 review of the user guide, skills guide and vault (per-author note counts)
 - [[live-verification]]: Day 10 live run: performance against the 10 s target, private playlist write test, logout
 - [[interop-findings]]: Day 10 run on Claude Desktop, MCP Inspector and Claude Code: what each client offers, and what we fixed
+
+## Documentation (outside the vault)
+
+- `docs/user-guide.md`: example conversations, confirmation, privacy, quota and troubleshooting
+- `docs/skills.md`: installing and using the five skills
+- `README.md`: install, client setup, live mode and sign-in
 
 ## AI sessions
 

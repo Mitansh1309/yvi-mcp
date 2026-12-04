@@ -49,4 +49,4 @@ sources: ["https://developers.google.com/youtube/v3/docs/errors", "docs/defect-l
 - [[youtube-error-reasons]]: the YouTube reasons and the codes they map to
 - [[youtube-quota-model]]: buckets, costs and the reset time
 - [[ai-session-d03-retry-backoff]]: why the retry policy looks the way it does
-- [[security-review]]: the Day 8 suite these tests sit next to
+- [[security-review]]: the Day 8 suite these tests sit next to [[0011-transport-chain]]

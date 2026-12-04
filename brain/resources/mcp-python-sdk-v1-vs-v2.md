@@ -22,4 +22,4 @@ sources: ["https://github.com/modelcontextprotocol/python-sdk", "https://pypi.or
 - Recorded formally in ADR-0001 (language and SDK) and ADR-0007 (protocol revision and confirmation), both on Day 2.
 
 ## Related
-[[mcp-basics]]
+[[mcp-basics]] [[0001-language-and-sdk]]

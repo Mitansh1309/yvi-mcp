@@ -26,4 +26,4 @@ When one profile source is temporarily unavailable, recommendations can use the 
 
 ## Related
 
-[[fr1-similarity]] [[oauth-flow]] [[synthetic-corpus-design]]
+[[fr1-similarity]] [[oauth-flow]] [[synthetic-corpus-design]] [[0004-similarity-weights]] [[0006-liked-video-timestamp]]

@@ -46,4 +46,4 @@ sources: ["docs/security.md", "https://owasp.org/www-project-top-10-for-large-la
 
 ## Related
 
-[[oauth-testing-mode]] [[live-test-policy]] [[fr5-creation-safety]] [[confirmation-ux]] [[cache-policy]]
+[[oauth-testing-mode]] [[live-test-policy]] [[fr5-creation-safety]] [[confirmation-ux]] [[cache-policy]] [[0002-token-storage]]

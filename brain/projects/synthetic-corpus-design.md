@@ -27,4 +27,4 @@ The corpus includes a private resource to exercise transport-side filtering and 
 
 ## Related
 
-[[tfidf-cosine]] [[youtube-api-methods]]
+[[tfidf-cosine]] [[youtube-api-methods]] [[0010-synthetic-fixtures]]
