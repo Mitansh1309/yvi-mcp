@@ -4,15 +4,18 @@ Sits above ``QuotaTrackingTransport``. A GET whose response is cached is answere
 quota; the hit is still written to the ledger with cost 0 so ``get_quota_status`` can count it. POST calls are
 never cached, and a successful POST (a playlist write) clears the cached personal data, so the user's own
 playlists are never shown stale after a change. ``fresh=True`` on the current tool call skips the read, but
-the new response is still stored. Errors are never cached.
+the new response is still stored. Errors are never cached. A user-scoped call refused with ``AUTH_REQUIRED``
+(the sign-in was revoked at Google, expired or removed) also deletes the cached personal data at once, so it
+is purged as soon as a revocation is detected, even if the user never runs ``auth logout`` (NFR-SEC-6).
 """
 
-# Owner: PK, Day 5 (write invalidation Day 6)
+# Owner: PK, Day 5 (write invalidation Day 6, purge on refused sign-in Day 11)
 
 from __future__ import annotations
 
 from yvi_mcp.cache.store import CacheStore, make_key
 from yvi_mcp.config import QuotaConfig
+from yvi_mcp.errors import ErrorCode, YviError
 from yvi_mcp.providers.base import ApiCall, Transport
 from yvi_mcp.quota.costs import bucket_and_cost
 from yvi_mcp.quota.ledger import Ledger
@@ -30,7 +33,7 @@ class CachingTransport:
 
     def send(self, call: ApiCall) -> dict:
         if call.http_method.upper() != "GET":
-            response = self.inner.send(call)
+            response = self._send(call)
             self.store.purge_user_data()  # the user's data just changed; drop every per-user copy
             return response
         key = make_key(call.api_method, call.params, call.user_scoped)
@@ -41,6 +44,14 @@ class CachingTransport:
                 bucket, _ = bucket_and_cost(call.api_method, self.config)
                 self.ledger.record(call.api_method, 0, bucket, "cache_hit", cache_hit=True)
                 return cached
-        response = self.inner.send(call)
+        response = self._send(call)
         self.store.put(key, call.api_method, call.user_scoped, response)
         return response
+
+    def _send(self, call: ApiCall) -> dict:
+        try:
+            return self.inner.send(call)
+        except YviError as exc:
+            if call.user_scoped and exc.code == ErrorCode.AUTH_REQUIRED:
+                self.store.purge_user_data()  # the sign-in was refused: its cached personal data goes now
+            raise

@@ -1,7 +1,7 @@
 # Day 11 acceptance checklist
 
-This checklist records evidence for `035f215` (Day 10 merged) using the full IDs from the [SRS list](srs/requirements.txt) for Appendix D6.
-Of **164 SRS IDs**, **157** have passing or verified evidence and **7** have partial evidence.
+This checklist records fixture evidence for `035f215` and security sign-off evidence from PR #55 using the full IDs from the [SRS list](srs/requirements.txt) for Appendix D6.
+Of **164 SRS IDs**, **156** have passing or verified evidence and **8** have partial evidence.
 The nine design decisions from Appendix D6 have their own checklist. The [traceability matrix](traceability.md) lists the full test sets and inspection records.
 
 ## Traceability verification
@@ -10,7 +10,7 @@ The generator was run and the resulting matrix passed its check.
 
 ```text
 gen_traceability: OK (164 requirements covered)
-Outstanding inspection evidence (7): CON-10 (Partial), SK-7 (Partial), NFR-PERF-2 (Partial), NFR-QUAL-6 (Partial), NFR-BR-3 (Partial), TQ-7 (Partial), SB-2 (Partial)
+Outstanding inspection evidence (8): CON-10 (Partial), SK-7 (Partial), NFR-PERF-2 (Partial), NFR-SEC-6 (Partial), NFR-QUAL-6 (Partial), NFR-BR-3 (Partial), TQ-7 (Partial), SB-2 (Partial)
 ```
 
 ## Appendix D6 requirements
@@ -173,22 +173,22 @@ Outstanding inspection evidence (7): CON-10 (Partial), SK-7 (Partial), NFR-PERF-
 
 ### Safety
 
-- [x] **NFR-SAFE-1** — [`test_no_token_or_wrong_token_is_refused`](../tests/integration/test_playlist_creator.py#L192).
-- [x] **NFR-SAFE-2** — [`test_create_without_valid_token_is_refused`](../tests/e2e/test_playlist_tools.py#L74).
-- [x] **NFR-SAFE-3** — [`test_success_private_ordered_and_described`](../tests/integration/test_playlist_creator.py#L75).
-- [x] **NFR-SAFE-4** — [`test_every_search_uses_moderate_by_default`](../tests/integration/test_safe_search.py#L34).
-- [x] **NFR-SAFE-5** — [`test_read_only_default_in_fixture_mode_creates_nothing`](../tests/e2e/test_playlist_tools.py#L155).
+- [x] **NFR-SAFE-1** — [`test_no_token_or_wrong_token_is_refused`](../tests/integration/test_playlist_creator.py#L192) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SAFE-2** — [`test_create_without_valid_token_is_refused`](../tests/e2e/test_playlist_tools.py#L74) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SAFE-3** — [`test_success_private_ordered_and_described`](../tests/integration/test_playlist_creator.py#L75) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SAFE-4** — [`test_every_search_uses_moderate_by_default`](../tests/integration/test_safe_search.py#L34) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SAFE-5** — [`test_read_only_default_in_fixture_mode_creates_nothing`](../tests/e2e/test_playlist_tools.py#L155) · [Security sign-off](security-review.md#requirement-checklist).
 
 ### Security
 
-- [x] **NFR-SEC-1** — [`test_not_signed_in`](../tests/e2e/test_auth_status_tool.py#L28).
-- [x] **NFR-SEC-2** — [`test_gitleaks_allowlist_covers_only_test_values`](../tests/security/test_secrets.py#L175).
-- [x] **NFR-SEC-3** — [`test_bad_enum_names_the_field`](../tests/e2e/test_server_boot.py#L70).
-- [x] **NFR-SEC-4** — [`test_create_without_a_real_confirmation_is_refused`](../tests/security/test_prompt_injection.py#L59).
-- [x] **NFR-SEC-5** — [`test_fixture_write_does_not_mutate_the_supplied_corpus_or_package`](../tests/integration/test_fixture_transport.py#L335).
-- [x] **NFR-SEC-6** — [`test_a_successful_write_clears_cached_personal_data`](../tests/integration/test_caching_transport.py#L132).
-- [x] **NFR-SEC-7** — [`test_every_job_installs_from_the_lockfile`](../tests/security/test_supply_chain.py#L22).
-- [x] **NFR-SEC-8** — [`test_every_tool_talks_only_to_google`](../tests/security/test_no_telemetry.py#L75).
+- [x] **NFR-SEC-1** — [`test_not_signed_in`](../tests/e2e/test_auth_status_tool.py#L28) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SEC-2** — [`test_gitleaks_allowlist_covers_only_test_values`](../tests/security/test_secrets.py#L175) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SEC-3** — [`test_bad_enum_names_the_field`](../tests/e2e/test_server_boot.py#L70) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SEC-4** — [`test_create_without_a_real_confirmation_is_refused`](../tests/security/test_prompt_injection.py#L59) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SEC-5** — [`test_fixture_write_does_not_mutate_the_supplied_corpus_or_package`](../tests/integration/test_fixture_transport.py#L335) · [Security sign-off](security-review.md#requirement-checklist).
+- [ ] **NFR-SEC-6** — [Security sign-off](security-review.md#requirement-checklist) covers transport errors. [Inspection](verification-by-inspection.md) records a remaining purge gap when the tool detects revocation before the transport.
+- [x] **NFR-SEC-7** — [`test_every_job_installs_from_the_lockfile`](../tests/security/test_supply_chain.py#L22) · [Security sign-off](security-review.md#requirement-checklist).
+- [x] **NFR-SEC-8** — [`test_every_tool_talks_only_to_google`](../tests/security/test_no_telemetry.py#L75) · [Security sign-off](security-review.md#requirement-checklist).
 
 ### Quality
 
