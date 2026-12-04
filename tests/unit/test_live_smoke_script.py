@@ -106,3 +106,15 @@ async def test_every_perf_run_starts_with_a_cold_cache(settings_fixture, client_
     # A cold second run searches again; a warm one would cost 0 searches.
     searching = [by_name[n].searches for n in heavy if by_name[n].searches]
     assert searching and all(s % 2 == 0 for s in searching)
+
+
+@pytest.mark.req("NFR-PERF-2")
+def test_perf_calls_use_default_parameters():
+    """NFR-PERF-2 is stated for default parameters: give only each tool's required input."""
+    args = dict(live_smoke.perf_calls("LA000000001"))
+    assert args == {
+        "find_similar_videos": {"video_ref": "LA000000001"},
+        "find_similar_channels": {"channel_ref": live_smoke.PERF_CHANNEL},
+        "recommend_videos": {},
+        "plan_playlist": {"request": live_smoke.PLAN_REQUEST},
+    }

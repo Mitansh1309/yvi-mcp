@@ -58,11 +58,11 @@ OAUTH_CALLS: list[tuple[str, dict]] = [
 
 
 def perf_calls(video_id: str) -> list[tuple[str, dict]]:
-    """The four heavy tools of NFR-PERF-2, with small parameters (Appendix D4)."""
+    """The four heavy tools of NFR-PERF-2 with default parameters: only the required inputs are given."""
     return [
-        ("find_similar_videos", {"video_ref": video_id, "max_results": 5}),
-        ("find_similar_channels", {"channel_ref": PERF_CHANNEL, "max_results": 5}),
-        ("recommend_videos", {"max_results": 5}),
+        ("find_similar_videos", {"video_ref": video_id}),
+        ("find_similar_channels", {"channel_ref": PERF_CHANNEL}),
+        ("recommend_videos", {}),
         ("plan_playlist", {"request": PLAN_REQUEST}),
     ]
 
