@@ -19,3 +19,4 @@ One row per brain skill run. Newest at the bottom.
 | 2026-12-02 | manual | SH | [[docs-review]] | Day 10 docs review; added ADR links to 19 notes' Related sections; index links the user guide, skills guide and docs review |
 | 2026-12-04 | manual | PK | [[live-verification]] | Live run: two tools over the 10 s target (cause found, empty-channel calls fixed), private playlist created and deleted, logout purge verified |
 | 2026-12-04 | manual | MS | [[interop-findings]] | Interop on three clients live: matrix, protocol 2025-11-25, client limits, serverInfo version fix; TBD-8 closed |
+| 2026-12-04 | manual | PK | [[security-review]] | Release security sign-off: full-history secret scan and dependency audit clean; a revoked sign-in now purges cached personal data |
