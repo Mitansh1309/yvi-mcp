@@ -2,8 +2,9 @@
 
 On 2026-12-04 the Day 10 gate passed on `1c79df7`, the merged Day 9 baseline, using
 Python 3.12.7 on macOS arm64. The offline suite passed all 1,133 selected tests. All five
-critical modules met the coverage gate. Day 10 live performance, timed setup and the client
-matrix are pending in this report. [Test plan](test-plan.md) · [Traceability](traceability.md)
+critical modules met the coverage gate. Initial live measurements exceeded the 10 s target
+for channel similarity and recommendations. The post-fix live run, timed setup and client
+matrix are pending. [Test plan](test-plan.md) · [Traceability](traceability.md)
 
 ## Offline test results
 
@@ -68,10 +69,25 @@ The process test sampled resident memory after 20 reads.
 | NFR-PERF-5 | Stdio initialization, 808 ms | ≤ 3 s | Pass |
 | NFR-PERF-5 | Stdio process RSS, 77.4 MB | < 300 MB | Pass |
 
-NFR-PERF-2 requires cold-cache live p95 at or below 10 s for `find_similar_videos`,
-`find_similar_channels`, `recommend_videos` and `plan_playlist`. Parth's Day 10 live report
-is the planned source for per-tool sample counts, latencies and quota use.
-[Performance inspection record](verification-by-inspection.md)
+### Initial live measurements
+
+The team reported the following cold-cache timings on 2026-12-04. The inputs included
+channel `@3blue1brown`, video `dQw4w9WgXcQ`, and the request “1 hour of linear algebra,
+no video over 10 minutes, in English”. NFR-PERF-2 requires a p95 of at most 10 s per tool.
+The table shows individual observations. The final p95 assessment awaits the post-fix run.
+
+| Tool | Reported durations | Observations against 10 s |
+| --- | --- | --- |
+| `find_similar_videos` | 3.0 s | Below |
+| `find_similar_channels` | 14.9 s and about 13.7 s | Both above |
+| `recommend_videos` | 14.3 s and about 15.8 s | Both above |
+| `plan_playlist` | 2.9 s | Below |
+
+The reported diagnosis for channel similarity was 13 upload-list requests for shortlisted
+channels with zero videos. Each returned an uncached HTTP 404. For recommendations, the
+reported bottleneck was about 37 sequential API calls to read likes, subscriptions and
+items from 12 playlists. Parth's Day 10 live report will record the post-fix timings,
+sample counts and quota use. [Performance inspection record](verification-by-inspection.md)
 
 ## Security
 
@@ -106,9 +122,9 @@ The [defect log](defect-log.md) records 20 defects, with fix PRs and regression 
 Examples include concurrent playlist creation and replay (row 6), child-logger redaction
 (row 13), and refusing analysis of expired plans (row 19).
 
-| Item | Status at the Day 10 baseline |
+| Item | Day 10 status |
 | --- | --- |
-| Live cold-cache performance (NFR-PERF-2) | Awaiting Parth's measurements in `docs/test-report-live.md`. |
+| Live cold-cache performance (NFR-PERF-2) | Initial measurements for two tools exceeded 10 s. Post-fix results pending in Parth's `docs/test-report-live.md`. |
 | Fresh setup from the README (NFR-QUAL-6) | Awaiting Shaurya's timed run with Parth, ending at the first successful `get_video_details` call in Claude Desktop. Target under 30 minutes. |
 | Client interoperability (NFR-QUAL-5) | Awaiting Mitansh's matrix for Claude Desktop, MCP Inspector and Claude Code in `docs/interop-report.md`. |
 | SK-2 standalone evaluation (SK-7, TQ-7) | Awaiting a recorded evaluation set. Automated checks are summarized above. |
