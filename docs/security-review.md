@@ -24,7 +24,9 @@ live evidence. Checks were run on Day 11 (2026-12-04) against `main` at `5fa43ec
    The 15-minute lifetime only stopped them being served, and expired rows are deleted only when read again, by
    `cache clear` or by `auth logout`, so a user who never signed out kept their likes, subscriptions and playlists on
    disk. `CachingTransport` now deletes every per-user row as soon as a user-scoped call is refused with
-   `AUTH_REQUIRED`, and the tool still gets the same error and hint. Regression tests in
+   `AUTH_REQUIRED`, and the tool still gets the same error and hint. The acceptance run (SS) then showed that two
+   tools check the sign-in before any call, so the transport never saw the refusal; since #56 the token managers
+   purge on every refusal too (`e2e/test_refused_sign_in_purge.py`, defect log row 24). Regression tests in
    `integration/test_caching_transport.py`, covering both a refused refresh and a 401 through the real
    `LiveTransport`; three of them fail without the fix. Defect log row 22.
 2. **The release gate audited the wrong packages (NFR-SEC-7).** `day_gate.py --release` ran `uvx pip-audit` with no
