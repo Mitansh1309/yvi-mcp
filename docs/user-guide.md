@@ -44,6 +44,10 @@ Videos similar to Linear algebra / Rank and dimension 01 by Linear algebra Lab 1
 Every result says why it matched. Popularity (views, likes) never affects the ranking. You can narrow the search:
 "…but only under 10 minutes", "…in Hindi", "…published after 2025", "…not from the same channel".
 
+The same feature with real YouTube data, in Claude Desktop (Day 10 live run, [interop report](interop-report.md)):
+
+![Similar videos in Claude Desktop, live](img/day10-desktop-03-similar-videos.jpg)
+
 ### Similar channels (FR-2)
 
 > **You:** What channels are like @la_channel1?
@@ -124,7 +128,10 @@ Total: 56:46 across 10 videos. Estimated creation cost: 550 units.
 Reply yes to create this playlist (private by default). Estimated cost: 550 units.
 ```
 
-Nothing has been created yet. The assistant shows you this preview and waits.
+Nothing has been created yet. The assistant shows you this preview and waits. A live preview in Claude Desktop
+(1 hour of linear algebra, no video over 10 minutes, in English):
+
+![Playlist preview in Claude Desktop, live](img/day10-desktop-07a-plan.jpg)
 
 > **You:** yes
 
@@ -161,7 +168,10 @@ Claude Desktop on Day 8 ([evaluation results](../skills/video-to-playlist/evals/
 > Total length 58:12 · Videos 10 · Channels 3 · Category all Education · Average video length 5:49 · Longest video
 > 14:04. Every check passed … Creating it used 550 quota units.
 
-If you say "no" at the preview, nothing is created. If you do not give a length, the skill asks for one.
+If you say "no" at the preview, nothing is created. If you do not give a length, the skill asks for one. The skill
+running live in Claude Desktop on a real music video, asking about the topic and limits before it plans:
+
+![video-to-playlist skill in Claude Desktop, live](img/day10-desktop-11a-skill.jpg)
 
 ## How confirmation works
 
