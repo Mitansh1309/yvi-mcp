@@ -4,7 +4,7 @@ On 2026-12-04 the Day 10 gate passed on `1c79df7`, the merged Day 9 baseline, us
 Python 3.12.7 on macOS arm64. The offline suite passed all 1,133 selected tests. All five
 critical modules met the coverage gate. Live channel similarity and recommendations missed
 the 10 s p95 target. Live engagement and private playlist creation passed. The repeat
-performance check, timed setup and client matrix are pending.
+performance check and client matrix are pending.
 [Test plan](test-plan.md) · [Traceability](traceability.md)
 
 ## Offline test results
@@ -75,14 +75,14 @@ The process test sampled resident memory after 20 reads.
 Parth ran cold-cache tests on 2026-12-04 against the YouTube Data API, using channel
 `@3blue1brown`, video `dQw4w9WgXcQ`, and the request “1 hour of linear algebra,
 no video over 10 minutes, in English”. NFR-PERF-2 requires a p95 of at most 10 s per tool.
-Run 3 included the empty-channel fix. [Full live report from PR #51](https://github.com/Mitansh1309/yvi-mcp/blob/297f3289859609277ab70ac241ed00d298603f8d/docs/test-report-live.md#1-live-performance-nfr-perf-2-nfr-perf-3)
+Run 3 included the empty-channel fix. [Full live report from PR #51](https://github.com/Mitansh1309/yvi-mcp/blob/7ddfcec5db917e286c77a2ed5a90dc8e21c1775c/docs/test-report-live.md#1-live-performance-nfr-perf-2-nfr-perf-3)
 
 | Tool | Run 1 | Run 2 | Run 3 | Nearest-rank p95 | Result |
 | --- | ---: | ---: | ---: | ---: | --- |
 | `find_similar_videos` | 3.0 s | 3.0 s | 3.0 s | 3.0 s | Pass |
 | `find_similar_channels` | 14.9 s | 13.6 s | 13.3 s | 14.9 s | Fail |
 | `recommend_videos` | 14.3 s | 13.0 s | 13.1 s | 14.3 s | Fail |
-| `plan_playlist` | 2.9 s | — | — | — | One run met the target |
+| `plan_playlist` | 2.9 s | — | — | 2.9 s (one sample) | Below target in one run |
 
 The quota guard refused the two later planner calls before any request, leaving one
 timed run. Fully cold `analyse_engagement` passed NFR-PERF-3 in 10.3 s against the 15 s limit.
@@ -127,6 +127,13 @@ the test. The day's total on the test installation was 42 searches and 1,256 uni
 search total exceeded the 30-search Day 10 plan budget. The units stayed within the 3,000-unit
 budget. [Day 10 write and quota results](https://github.com/Mitansh1309/yvi-mcp/blob/297f3289859609277ab70ac241ed00d298603f8d/docs/test-report-live.md#2-private-playlist-write-test-fr-5-fr-62)
 
+## macOS fixture setup measurements
+
+| Step | Measured time |
+| --- | ---: |
+| Locked dependency install with Git, uv and an existing uv cache | 8.79 s |
+| MCP Python client startup and successful `get_video_details` for `LA000000001` | 1.62 s |
+
 ## Defects and remaining evidence
 
 The [Day 9 defect log](defect-log.md) records 20 defects, with fix PRs and regression evidence.
@@ -137,7 +144,6 @@ empty-channel upload fix as defect 21. [Day 10 defect entry](https://github.com/
 | Item | Day 10 status |
 | --- | --- |
 | Live cold-cache performance (NFR-PERF-2) | Channel similarity and recommendations missed the target. Parallel reads and re-measurement are open in [#52](https://github.com/Mitansh1309/yvi-mcp/issues/52). |
-| Fresh setup from the README (NFR-QUAL-6) | Awaiting Shaurya's timed run with Parth, ending at the first successful `get_video_details` call in Claude Desktop. Target under 30 minutes. |
 | Client interoperability (NFR-QUAL-5) | Awaiting Mitansh's matrix for Claude Desktop, MCP Inspector and Claude Code in `docs/interop-report.md`. |
 | SK-2 standalone evaluation (SK-7, TQ-7) | Awaiting a recorded evaluation set. Automated checks are summarized above. |
 | Documentation and process evidence | User guide pending merge (SE-7), Stage 1 and 2 review notes missing (SB-2), and seven historical PRs lack a recorded approval (NFR-BR-3). |
